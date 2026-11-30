@@ -52,7 +52,7 @@ Shows:
 }
 
 func runShow(ctx context.Context, stepNum int) error {
-	// Standalone-resolver integration. Festival context always wins; tracked
+	// Standalone-resolver integration. Standing inside a festival wins; tracked
 	// and anonymous standalone modes route to runStandaloneShow.
 	cwd, _ := os.Getwd()
 	if res, resErr := standalone.Resolve(ctx, cwd); resErr == nil {

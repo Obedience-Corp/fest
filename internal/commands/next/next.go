@@ -139,18 +139,20 @@ func runNext(cmd *cobra.Command, args []string) error {
 		NoContext:  noInlineContext,
 	}
 
+	// standalone.Resolve owns precedence: a festival containing cwd wins, a
+	// WORKFLOW.md in cwd beats a festival that only reaches cwd via fest link.
+	if res, resErr := standalone.Resolve(ctx, cwd); resErr == nil {
+		switch res.Mode {
+		case standalone.ModeTracked:
+			return runStandaloneNext(ctx, res, opts)
+		case standalone.ModeAnonymous:
+			return runAnonymousNext(ctx, res, opts)
+		}
+	}
+
 	// Resolve festival path (supports linked festivals via fest link)
 	festivalPath, err := shared.ResolveFestivalPath(cwd, "")
 	if err != nil {
-		// No festival context. Try standalone workflow resolution (WW0001/004.02).
-		if res, resErr := standalone.Resolve(ctx, cwd); resErr == nil {
-			switch res.Mode {
-			case standalone.ModeTracked:
-				return runStandaloneNext(ctx, res, opts)
-			case standalone.ModeAnonymous:
-				return runAnonymousNext(ctx, res, opts)
-			}
-		}
 		return errors.Wrap(err, "not inside a festival")
 	}
 

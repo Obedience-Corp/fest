@@ -1,14 +1,17 @@
 // Package standalone resolves workflow context outside of a festival.
 //
 // Resolution priority:
-//  1. Festival context (delegates to shared.ResolveFestivalPath). Wins
-//     unconditionally when both festival and standalone signals exist.
-//     Festival detection walks up parent directories.
+//  1. Festival context (delegates to shared.ResolveFestival). Standing inside
+//     a festival wins unconditionally. Festival detection walks up parent
+//     directories.
 //  2. Tracked standalone workflow: a directory with .workflow/workflow.yaml.
 //     Detected at cwd only (D013) — does not walk up.
 //  3. Anonymous standalone workflow: a directory with WORKFLOW.md only.
 //     Detected at cwd only (D013).
-//  4. None: neither signal found.
+//  4. Linked festival: a fest link on cwd or any ancestor. A link to the
+//     camp root covers every directory in the camp, so it must not shadow
+//     a workflow document sitting in cwd.
+//  5. None: no signal found.
 package standalone
 
 import (
@@ -35,11 +38,11 @@ const (
 	ModeAnonymous Mode = "anonymous"
 )
 
-// resolveFestivalPath is a package-level indirection over
-// shared.ResolveFestivalPath so tests can inject failures (permission
+// resolveFestival is a package-level indirection over
+// shared.ResolveFestival so tests can inject failures (permission
 // denied, I/O) without mutating the host filesystem. Production code
 // always uses the real implementation.
-var resolveFestivalPath = shared.ResolveFestivalPath
+var resolveFestival = shared.ResolveFestival
 
 // Result is the typed output of resolution. All paths are absolute.
 type Result struct {
@@ -52,8 +55,8 @@ type Result struct {
 }
 
 // Resolve walks from startDir to find the nearest workflow context.
-// Festival context wins when both festival and standalone signals exist for
-// the same path.
+// Standing inside a festival outranks a standalone workflow in cwd; a
+// standalone workflow in cwd outranks a festival reached through a link.
 func Resolve(ctx context.Context, startDir string) (*Result, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -65,8 +68,18 @@ func Resolve(ctx context.Context, startDir string) (*Result, error) {
 	}
 
 	// Priority 1: festival context.
-	festPath, festErr := resolveFestivalPath(absStart, "")
+	fest, festErr := resolveFestival(absStart, "")
+	festPath := fest.Path
 	if festErr == nil && festPath != "" {
+		if fest.Linked {
+			res, err := checkCwdForStandalone(ctx, absStart)
+			if err != nil {
+				return nil, err
+			}
+			if res.Mode != ModeNone {
+				return res, nil
+			}
+		}
 		phasePath := shared.ResolvePhasePath(absStart, festPath)
 		workflowDoc := ""
 		if phasePath != "" {

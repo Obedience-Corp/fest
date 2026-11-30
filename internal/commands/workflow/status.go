@@ -57,14 +57,13 @@ run_id, run_status, completed_steps, and blocked.`,
 }
 
 func runStatusCommand(cmd *cobra.Command, jsonOutput bool) error {
-	festivalErr := scope.ResolveFestival(cmd)
-	if festivalErr == nil {
-		return runStatus(cmd.Context(), jsonOutput)
-	}
 	if handled, err := runStandaloneStatus(cmd.Context(), jsonOutput); handled || err != nil {
 		return err
 	}
-	return festivalErr
+	if err := scope.ResolveFestival(cmd); err != nil {
+		return err
+	}
+	return runStatus(cmd.Context(), jsonOutput)
 }
 
 func runStatus(ctx context.Context, jsonOutput bool) error {

@@ -241,3 +241,45 @@ func TestRunStandaloneNext_DoesNotWriteRunYAML(t *testing.T) {
 		t.Fatalf("runStandaloneNext rewrote run.yaml; before:\n%s\nafter:\n%s", before, after)
 	}
 }
+
+func TestNextWorkflowDocOutranksCampRootRitualLink(t *testing.T) {
+	campRoot := t.TempDir()
+	for _, d := range []string{
+		filepath.Join(campRoot, "festivals", ".festival"),
+		filepath.Join(campRoot, "festivals", "ritual", "outreach-RI-OR0001"),
+		filepath.Join(campRoot, ".campaign", "fest"),
+		filepath.Join(campRoot, "workflow", "explore", "docs-agent"),
+	} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := map[string]string{
+		filepath.Join(campRoot, "festivals", "ritual", "outreach-RI-OR0001", "fest.yaml"): `version: "1.0"
+metadata:
+  id: RI-OR0001
+  name: outreach
+  festival_type: ritual
+`,
+		filepath.Join(campRoot, ".campaign", "fest", "navigation.yaml"): `version: 1
+links:
+  outreach-RI-OR0001:
+    path: .
+    festival_path: festivals/ritual/outreach-RI-OR0001
+`,
+	}
+	for path, body := range files {
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("CAMP_ROOT", campRoot)
+
+	dir := filepath.Join(campRoot, "workflow", "explore", "docs-agent")
+	writeWFDoc(t, dir)
+
+	out := runNextCommand(t, dir)
+	if !strings.Contains(out, "STANDALONE WORKFLOW") || strings.Contains(out, "RITUAL TEMPLATE") {
+		t.Errorf("fest next should route to the local WORKFLOW.md, got:\n%s", out)
+	}
+}
