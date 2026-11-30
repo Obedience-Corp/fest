@@ -50,6 +50,7 @@ type Result struct {
 	StartDir     string
 	FestivalPath string // set when Mode == ModeFestival
 	PhasePath    string // set when Mode == ModeFestival and inside a phase
+	Linked       bool   // set when Mode == ModeFestival came from a fest link, not from being inside the festival
 	WorkflowDoc  string // absolute path to WORKFLOW.md, set for tracked/anonymous/festival-phase
 	RuntimeDir   string // absolute path to .workflow/, set when Mode == ModeTracked
 }
@@ -94,6 +95,7 @@ func Resolve(ctx context.Context, startDir string) (*Result, error) {
 			FestivalPath: festPath,
 			PhasePath:    phasePath,
 			WorkflowDoc:  workflowDoc,
+			Linked:       fest.Linked,
 		}, nil
 	}
 	// A NotFound error means "not inside a festival" — fall through to

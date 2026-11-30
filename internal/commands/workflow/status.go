@@ -43,9 +43,9 @@ current step, completion, and blocked state from its .workflow/ run without
 modifying it. The JSON snapshot then also carries workflow_doc, runtime_dir,
 run_id, run_status, completed_steps, and blocked.`,
 		Annotations: map[string]string{
-			// scope.Global so a standalone workflow can be reported when no
-			// festival resolves; runStatusCommand still tries the festival
-			// scope first.
+			// scope.Global so a standalone workflow can be reported outside a
+			// festival; runStatusCommand checks the standalone resolver first,
+			// then the festival scope.
 			"scope": string(scope.Global),
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {

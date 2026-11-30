@@ -253,3 +253,39 @@ func TestResolve_InsideFestivalOutranksWorkflowDoc(t *testing.T) {
 		t.Fatalf("got Mode=%q FestivalPath=%q, want festival %q", r.Mode, r.FestivalPath, ritualDir)
 	}
 }
+
+func TestResolve_WorkflowDocOutranksLinkOnCwdItself(t *testing.T) {
+	campRoot, _ := newCampWithRootLinkedRitual(t)
+	writeF(t, filepath.Join(campRoot, ".campaign", "fest", "navigation.yaml"), `version: 1
+links:
+  outreach-RI-OR0001:
+    path: projects/app
+    festival_path: festivals/ritual/outreach-RI-OR0001
+`)
+	dir := filepath.Join(campRoot, "projects", "app")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# wf\n")
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeAnonymous {
+		t.Fatalf("Mode = %q, want %q", r.Mode, ModeAnonymous)
+	}
+}
+
+func TestResolve_LinkedFestivalReportsLinked(t *testing.T) {
+	campRoot, _ := newCampWithRootLinkedRitual(t)
+	dir := filepath.Join(campRoot, "projects", "app")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeFestival || !r.Linked {
+		t.Fatalf("got Mode=%q Linked=%v, want a linked festival", r.Mode, r.Linked)
+	}
+}

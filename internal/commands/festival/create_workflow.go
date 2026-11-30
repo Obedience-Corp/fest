@@ -149,6 +149,9 @@ func RunCreateWorkflow(ctx context.Context, opts *CreateWorkflowOptions) error {
 	}
 	switch res.Mode {
 	case standalone.ModeFestival:
+		if res.Linked {
+			return runStandaloneCreateWorkflow(ctx, opts, res, cwd)
+		}
 		return runFestivalCreateWorkflow(ctx, opts)
 	case standalone.ModeTracked, standalone.ModeAnonymous, standalone.ModeNone:
 		return runStandaloneCreateWorkflow(ctx, opts, res, cwd)
