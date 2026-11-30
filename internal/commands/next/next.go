@@ -139,18 +139,20 @@ func runNext(cmd *cobra.Command, args []string) error {
 		NoContext:  noInlineContext,
 	}
 
+	// standalone.Resolve owns precedence: a festival containing cwd wins, a
+	// WORKFLOW.md in cwd beats a festival that only reaches cwd via fest link.
+	if res, resErr := standalone.Resolve(ctx, cwd); resErr == nil {
+		switch res.Mode {
+		case standalone.ModeTracked:
+			return runStandaloneNext(ctx, res, opts)
+		case standalone.ModeAnonymous:
+			return runAnonymousNext(ctx, res, opts)
+		}
+	}
+
 	// Resolve festival path (supports linked festivals via fest link)
 	festivalPath, err := shared.ResolveFestivalPath(cwd, "")
 	if err != nil {
-		// No festival context. Try standalone workflow resolution (WW0001/004.02).
-		if res, resErr := standalone.Resolve(ctx, cwd); resErr == nil {
-			switch res.Mode {
-			case standalone.ModeTracked:
-				return runStandaloneNext(ctx, res, opts)
-			case standalone.ModeAnonymous:
-				return runAnonymousNext(ctx, res, opts)
-			}
-		}
 		return errors.Wrap(err, "not inside a festival")
 	}
 
@@ -620,11 +622,11 @@ func (o RenderOptions) isMachineOutput() bool {
 // runStandaloneNext renders the next step for a tracked standalone workflow.
 func runStandaloneNext(ctx context.Context, res *standalone.Result, opts RenderOptions) error {
 	store := localstore.Open(res.RuntimeDir, res.WorkflowDoc)
-	state, err := store.LoadActive(ctx)
+	state, err := store.LoadLatest(ctx)
 	if err != nil {
 		return err
 	}
-	if state == nil {
+	if state == nil || state.Status == "abandoned" {
 		return errors.NotFound("no active run").
 			WithHint("Run 'fest workflow start' to begin")
 	}
@@ -652,6 +654,9 @@ func runStandaloneNext(ctx context.Context, res *standalone.Result, opts RenderO
 		DocHashChanged: state.DocHashChanged,
 		Completion:     "fest workflow advance",
 		RenderMode:     renderMode,
+	}
+	if renderMode == "complete" {
+		view.Completion = "fest workflow start (begins a new run)"
 	}
 	if renderIdx >= 1 && renderIdx <= len(steps) {
 		s := steps[renderIdx-1]
@@ -701,6 +706,8 @@ func runStandaloneNext(ctx context.Context, res *standalone.Result, opts RenderO
 	fmt.Printf("Run: %s (%s)\n", view.RunID, view.RunStatus)
 	fmt.Printf("Step %d of %d", view.CurrentStep, view.TotalSteps)
 	switch {
+	case view.RenderMode == "complete":
+		fmt.Print(" (workflow complete)")
 	case view.AwaitingApproval:
 		fmt.Print(" (awaiting approval)")
 	case view.Blocked && view.StepCheckpoint != "" && view.Feedback != "":
@@ -733,6 +740,8 @@ func runStandaloneNext(ctx context.Context, res *standalone.Result, opts RenderO
 	case view.Feedback != "":
 		fmt.Printf("\nRejected: %s\n", view.Feedback)
 		fmt.Println("Revise the work, then re-submit with: fest workflow advance")
+	case view.RenderMode == "complete":
+		fmt.Printf("\nAll steps are done. To run it again: %s\n", view.Completion)
 	default:
 		fmt.Printf("\nWhen step complete: %s\n", view.Completion)
 	}

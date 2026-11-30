@@ -7,16 +7,17 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Obedience-Corp/fest/internal/commands/shared"
 	festerrors "github.com/Obedience-Corp/fest/internal/errors"
 )
 
 func TestResolve_PropagatesNonNotFoundFestivalError(t *testing.T) {
-	prev := resolveFestivalPath
-	t.Cleanup(func() { resolveFestivalPath = prev })
+	prev := resolveFestival
+	t.Cleanup(func() { resolveFestival = prev })
 
 	want := festerrors.IO("walking festivals dir", errors.New("permission denied"))
-	resolveFestivalPath = func(_, _ string) (string, error) {
-		return "", want
+	resolveFestival = func(_, _ string) (shared.FestivalResolution, error) {
+		return shared.FestivalResolution{}, want
 	}
 
 	dir := t.TempDir()
@@ -165,5 +166,155 @@ func TestResolve_ContextCancelled(t *testing.T) {
 	_, err := Resolve(ctx, dir)
 	if err == nil {
 		t.Fatal("expected context.Canceled error")
+	}
+}
+
+const steppedWorkflowDoc = "# wf\n\n## Step 1: ALIGN\n\n**Goal:** g\n"
+
+func newCampWithRootLinkedRitual(t *testing.T) (campRoot, ritualDir string) {
+	t.Helper()
+	campRoot = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(campRoot, "festivals", ".festival"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ritualDir = filepath.Join(campRoot, "festivals", "ritual", "outreach-RI-OR0001")
+	writeF(t, filepath.Join(ritualDir, "fest.yaml"), `version: "1.0"
+metadata:
+  id: RI-OR0001
+  name: outreach
+  festival_type: ritual
+`)
+	writeF(t, filepath.Join(campRoot, ".campaign", "fest", "navigation.yaml"), `version: 1
+links:
+  outreach-RI-OR0001:
+    path: .
+    festival_path: festivals/ritual/outreach-RI-OR0001
+`)
+	t.Setenv("CAMP_ROOT", campRoot)
+	return campRoot, ritualDir
+}
+
+func TestResolve_WorkflowDocOutranksAncestorLink(t *testing.T) {
+	campRoot, _ := newCampWithRootLinkedRitual(t)
+	dir := filepath.Join(campRoot, "workflow", "explore", "docs-agent")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), steppedWorkflowDoc)
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeAnonymous {
+		t.Fatalf("Mode = %q, want %q (FestivalPath=%q)", r.Mode, ModeAnonymous, r.FestivalPath)
+	}
+	if r.WorkflowDoc != filepath.Join(dir, "WORKFLOW.md") {
+		t.Errorf("WorkflowDoc = %q", r.WorkflowDoc)
+	}
+}
+
+func TestResolve_TrackedWorkflowOutranksAncestorLink(t *testing.T) {
+	campRoot, _ := newCampWithRootLinkedRitual(t)
+	dir := filepath.Join(campRoot, "workflow", "explore", "docs-agent")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), steppedWorkflowDoc)
+	writeF(t, filepath.Join(dir, ".workflow", "workflow.yaml"), "workflow_id: wf-docs\n")
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeTracked {
+		t.Fatalf("Mode = %q, want %q", r.Mode, ModeTracked)
+	}
+}
+
+func TestResolve_LinkStillAppliesWithoutWorkflowDoc(t *testing.T) {
+	campRoot, ritualDir := newCampWithRootLinkedRitual(t)
+	dir := filepath.Join(campRoot, "workflow", "explore", "plain")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeFestival || r.FestivalPath != ritualDir {
+		t.Fatalf("got Mode=%q FestivalPath=%q, want festival %q", r.Mode, r.FestivalPath, ritualDir)
+	}
+}
+
+func TestResolve_InsideFestivalOutranksWorkflowDoc(t *testing.T) {
+	_, ritualDir := newCampWithRootLinkedRitual(t)
+	dir := filepath.Join(ritualDir, "notes")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), steppedWorkflowDoc)
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeFestival || r.FestivalPath != ritualDir {
+		t.Fatalf("got Mode=%q FestivalPath=%q, want festival %q", r.Mode, r.FestivalPath, ritualDir)
+	}
+}
+
+func TestResolve_WorkflowDocOutranksLinkOnCwdItself(t *testing.T) {
+	campRoot, _ := newCampWithRootLinkedRitual(t)
+	writeF(t, filepath.Join(campRoot, ".campaign", "fest", "navigation.yaml"), `version: 1
+links:
+  outreach-RI-OR0001:
+    path: projects/app
+    festival_path: festivals/ritual/outreach-RI-OR0001
+`)
+	dir := filepath.Join(campRoot, "projects", "app")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), steppedWorkflowDoc)
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeAnonymous {
+		t.Fatalf("Mode = %q, want %q", r.Mode, ModeAnonymous)
+	}
+}
+
+func TestResolve_LinkedFestivalReportsLinked(t *testing.T) {
+	campRoot, _ := newCampWithRootLinkedRitual(t)
+	dir := filepath.Join(campRoot, "projects", "app")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeFestival || !r.Linked {
+		t.Fatalf("got Mode=%q Linked=%v, want a linked festival", r.Mode, r.Linked)
+	}
+}
+
+func TestResolve_StepLessWorkflowDocDoesNotOutrankLink(t *testing.T) {
+	campRoot, ritualDir := newCampWithRootLinkedRitual(t)
+	dir := filepath.Join(campRoot, "projects", "app")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# How we work\n\nProse, no steps.\n")
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeFestival || r.FestivalPath != ritualDir {
+		t.Fatalf("got Mode=%q FestivalPath=%q, want the linked festival", r.Mode, r.FestivalPath)
+	}
+}
+
+func TestResolve_StepLessWorkflowDocUnlinkedStaysAnonymous(t *testing.T) {
+	dir := t.TempDir()
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# How we work\n")
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeAnonymous {
+		t.Fatalf("Mode = %q, want %q", r.Mode, ModeAnonymous)
 	}
 }

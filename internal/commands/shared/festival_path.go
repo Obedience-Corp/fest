@@ -28,15 +28,32 @@ import (
 // worktree is not itself a festival, so FindFestivalRoot fails there and
 // resolution falls through to the link.
 func ResolveFestivalPath(cwd, explicitPath string) (string, error) {
+	res, err := ResolveFestival(cwd, explicitPath)
+	return res.Path, err
+}
+
+// FestivalResolution is a resolved festival path plus how it was found.
+type FestivalResolution struct {
+	Path string
+	// Linked is true when the path came from a fest link covering cwd rather
+	// than from cwd being inside the festival. A link claims every directory
+	// beneath its target, so callers that honor a more specific signal at cwd
+	// (a standalone WORKFLOW.md) must let that signal outrank a linked result.
+	Linked bool
+}
+
+// ResolveFestival resolves like ResolveFestivalPath and also reports whether
+// the result came from a fest link.
+func ResolveFestival(cwd, explicitPath string) (FestivalResolution, error) {
 	// 1. Explicit flag takes precedence
 	if explicitPath != "" {
-		return explicitPath, nil
+		return FestivalResolution{Path: explicitPath}, nil
 	}
 
 	// 2. Standing inside a festival wins over any link covering this path.
 	festivalPath, rootErr := template.FindFestivalRoot(cwd)
 	if rootErr == nil && festivalPath != "" {
-		return festivalPath, nil
+		return FestivalResolution{Path: festivalPath}, nil
 	}
 
 	// 3. Check for linked festival (running from a linked project or worktree)
@@ -48,14 +65,14 @@ func ResolveFestivalPath(cwd, explicitPath string) (string, error) {
 			if err == nil && festivalsRoot != "" {
 				linkedPath, err := findFestivalByName(festivalsRoot, linkedFestivalName)
 				if err == nil {
-					return linkedPath, nil
+					return FestivalResolution{Path: linkedPath, Linked: true}, nil
 				}
 			}
 		}
 	}
 
 	// 4. No festival at cwd and no usable link: report the original detection error.
-	return festivalPath, rootErr
+	return FestivalResolution{Path: festivalPath}, rootErr
 }
 
 // findFestivalByName searches for a festival by name in all status directories

@@ -241,3 +241,114 @@ func TestRunStandaloneNext_DoesNotWriteRunYAML(t *testing.T) {
 		t.Fatalf("runStandaloneNext rewrote run.yaml; before:\n%s\nafter:\n%s", before, after)
 	}
 }
+
+func TestNextWorkflowDocOutranksCampRootRitualLink(t *testing.T) {
+	campRoot := t.TempDir()
+	for _, d := range []string{
+		filepath.Join(campRoot, "festivals", ".festival"),
+		filepath.Join(campRoot, "festivals", "ritual", "outreach-RI-OR0001"),
+		filepath.Join(campRoot, ".campaign", "fest"),
+		filepath.Join(campRoot, "workflow", "explore", "docs-agent"),
+	} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := map[string]string{
+		filepath.Join(campRoot, "festivals", "ritual", "outreach-RI-OR0001", "fest.yaml"): `version: "1.0"
+metadata:
+  id: RI-OR0001
+  name: outreach
+  festival_type: ritual
+`,
+		filepath.Join(campRoot, ".campaign", "fest", "navigation.yaml"): `version: 1
+links:
+  outreach-RI-OR0001:
+    path: .
+    festival_path: festivals/ritual/outreach-RI-OR0001
+`,
+	}
+	for path, body := range files {
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("CAMP_ROOT", campRoot)
+
+	dir := filepath.Join(campRoot, "workflow", "explore", "docs-agent")
+	writeWFDoc(t, dir)
+
+	out := runNextCommand(t, dir)
+	if !strings.Contains(out, "STANDALONE WORKFLOW") || strings.Contains(out, "RITUAL TEMPLATE") {
+		t.Errorf("fest next should route to the local WORKFLOW.md, got:\n%s", out)
+	}
+}
+
+func TestRunStandaloneNext_CompletedRunReportsComplete(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	doc := writeWFDoc(t, dir)
+	store := localstore.Open(filepath.Join(dir, ".workflow"), doc)
+	if err := store.Init(ctx, localstore.InitOptions{WorkflowID: "wf-test"}); err != nil {
+		t.Fatal(err)
+	}
+	runID, err := store.StartRun(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, evt := range []localstore.Event{
+		{EventType: localstore.EventStepStart, RunID: runID, StepIndex: 1},
+		{EventType: localstore.EventStepDone, RunID: runID, StepIndex: 1},
+		{EventType: localstore.EventWorkflowRunCompleted, RunID: runID},
+	} {
+		if err := store.AppendEvent(ctx, evt); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res := &standalone.Result{
+		Mode:        standalone.ModeTracked,
+		StartDir:    dir,
+		WorkflowDoc: doc,
+		RuntimeDir:  filepath.Join(dir, ".workflow"),
+	}
+	out, err := captureStdoutErr(t, func() error {
+		return runStandaloneNext(ctx, res, RenderOptions{})
+	})
+	if err != nil {
+		t.Fatalf("fest next on a completed run: %v", err)
+	}
+	if !strings.Contains(out, "workflow complete") || !strings.Contains(out, "fest workflow start") {
+		t.Errorf("want a completed-run view pointing at fest workflow start, got:\n%s", out)
+	}
+}
+
+func TestRunStandaloneNext_AbandonedRunStillErrors(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	doc := writeWFDoc(t, dir)
+	store := localstore.Open(filepath.Join(dir, ".workflow"), doc)
+	if err := store.Init(ctx, localstore.InitOptions{WorkflowID: "wf-test"}); err != nil {
+		t.Fatal(err)
+	}
+	runID, err := store.StartRun(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AppendEvent(ctx, localstore.Event{EventType: localstore.EventWorkflowRunAbandoned, RunID: runID}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := &standalone.Result{
+		Mode:        standalone.ModeTracked,
+		StartDir:    dir,
+		WorkflowDoc: doc,
+		RuntimeDir:  filepath.Join(dir, ".workflow"),
+	}
+	_, err = captureStdoutErr(t, func() error {
+		return runStandaloneNext(ctx, res, RenderOptions{})
+	})
+	if err == nil {
+		t.Fatal("fest next on an abandoned run should still report no active run")
+	}
+}

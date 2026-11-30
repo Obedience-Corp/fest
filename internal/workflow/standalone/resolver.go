@@ -1,14 +1,19 @@
 // Package standalone resolves workflow context outside of a festival.
 //
 // Resolution priority:
-//  1. Festival context (delegates to shared.ResolveFestivalPath). Wins
-//     unconditionally when both festival and standalone signals exist.
-//     Festival detection walks up parent directories.
+//  1. Festival context (delegates to shared.ResolveFestival). Standing inside
+//     a festival wins unconditionally. Festival detection walks up parent
+//     directories.
 //  2. Tracked standalone workflow: a directory with .workflow/workflow.yaml.
 //     Detected at cwd only (D013) — does not walk up.
 //  3. Anonymous standalone workflow: a directory with WORKFLOW.md only.
 //     Detected at cwd only (D013).
-//  4. None: neither signal found.
+//  4. Linked festival: a fest link on cwd or any ancestor. A link to the
+//     camp root covers every directory in the camp, so it must not shadow
+//     a usable workflow in cwd: a tracked runtime, or a WORKFLOW.md with at
+//     least one step. A WORKFLOW.md that yields no step (an unrelated doc
+//     that shares the name) leaves the link in charge.
+//  5. None: no signal found.
 package standalone
 
 import (
@@ -35,11 +40,11 @@ const (
 	ModeAnonymous Mode = "anonymous"
 )
 
-// resolveFestivalPath is a package-level indirection over
-// shared.ResolveFestivalPath so tests can inject failures (permission
+// resolveFestival is a package-level indirection over
+// shared.ResolveFestival so tests can inject failures (permission
 // denied, I/O) without mutating the host filesystem. Production code
 // always uses the real implementation.
-var resolveFestivalPath = shared.ResolveFestivalPath
+var resolveFestival = shared.ResolveFestival
 
 // Result is the typed output of resolution. All paths are absolute.
 type Result struct {
@@ -47,13 +52,14 @@ type Result struct {
 	StartDir     string
 	FestivalPath string // set when Mode == ModeFestival
 	PhasePath    string // set when Mode == ModeFestival and inside a phase
+	Linked       bool   // set when Mode == ModeFestival came from a fest link, not from being inside the festival
 	WorkflowDoc  string // absolute path to WORKFLOW.md, set for tracked/anonymous/festival-phase
 	RuntimeDir   string // absolute path to .workflow/, set when Mode == ModeTracked
 }
 
 // Resolve walks from startDir to find the nearest workflow context.
-// Festival context wins when both festival and standalone signals exist for
-// the same path.
+// Standing inside a festival outranks a standalone workflow in cwd; a
+// standalone workflow in cwd outranks a festival reached through a link.
 func Resolve(ctx context.Context, startDir string) (*Result, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -65,8 +71,18 @@ func Resolve(ctx context.Context, startDir string) (*Result, error) {
 	}
 
 	// Priority 1: festival context.
-	festPath, festErr := resolveFestivalPath(absStart, "")
+	fest, festErr := resolveFestival(absStart, "")
+	festPath := fest.Path
 	if festErr == nil && festPath != "" {
+		if fest.Linked {
+			res, err := usableCwdWorkflow(ctx, absStart)
+			if err != nil {
+				return nil, err
+			}
+			if res != nil {
+				return res, nil
+			}
+		}
 		phasePath := shared.ResolvePhasePath(absStart, festPath)
 		workflowDoc := ""
 		if phasePath != "" {
@@ -81,6 +97,7 @@ func Resolve(ctx context.Context, startDir string) (*Result, error) {
 			FestivalPath: festPath,
 			PhasePath:    phasePath,
 			WorkflowDoc:  workflowDoc,
+			Linked:       fest.Linked,
 		}, nil
 	}
 	// A NotFound error means "not inside a festival" — fall through to
@@ -96,6 +113,26 @@ func Resolve(ctx context.Context, startDir string) (*Result, error) {
 	// directories — `fest next` from a child directory of a workflow does
 	// not pick it up.
 	return checkCwdForStandalone(ctx, absStart)
+}
+
+// usableCwdWorkflow returns the standalone workflow in startDir when it can
+// outrank a linked festival, or nil when the link should win.
+func usableCwdWorkflow(ctx context.Context, startDir string) (*Result, error) {
+	res, err := checkCwdForStandalone(ctx, startDir)
+	if err != nil {
+		return nil, err
+	}
+	switch res.Mode {
+	case ModeTracked:
+		return res, nil
+	case ModeAnonymous:
+		if ValidateWorkflowDoc(ctx, res.WorkflowDoc) != nil {
+			return nil, nil
+		}
+		return res, nil
+	default:
+		return nil, nil
+	}
 }
 
 func checkCwdForStandalone(ctx context.Context, startDir string) (*Result, error) {

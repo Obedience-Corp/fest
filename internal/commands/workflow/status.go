@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Obedience-Corp/fest/internal/commands/shared"
+	festerrors "github.com/Obedience-Corp/fest/internal/errors"
 	"github.com/Obedience-Corp/fest/internal/guidance"
 	wf "github.com/Obedience-Corp/fest/internal/guidance/workflow"
 	"github.com/Obedience-Corp/fest/internal/lifecycle"
@@ -43,9 +44,9 @@ current step, completion, and blocked state from its .workflow/ run without
 modifying it. The JSON snapshot then also carries workflow_doc, runtime_dir,
 run_id, run_status, completed_steps, and blocked.`,
 		Annotations: map[string]string{
-			// scope.Global so a standalone workflow can be reported when no
-			// festival resolves; runStatusCommand still tries the festival
-			// scope first.
+			// scope.Global so a standalone workflow can be reported outside a
+			// festival; runStatusCommand checks the standalone resolver first,
+			// then the festival scope.
 			"scope": string(scope.Global),
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -57,14 +58,13 @@ run_id, run_status, completed_steps, and blocked.`,
 }
 
 func runStatusCommand(cmd *cobra.Command, jsonOutput bool) error {
-	festivalErr := scope.ResolveFestival(cmd)
-	if festivalErr == nil {
-		return runStatus(cmd.Context(), jsonOutput)
-	}
 	if handled, err := runStandaloneStatus(cmd.Context(), jsonOutput); handled || err != nil {
 		return err
 	}
-	return festivalErr
+	if err := scope.ResolveFestival(cmd); err != nil {
+		return err
+	}
+	return runStatus(cmd.Context(), jsonOutput)
 }
 
 func runStatus(ctx context.Context, jsonOutput bool) error {
@@ -221,6 +221,12 @@ func getWorkflowNavigator(ctx context.Context) (*wf.Navigator, error) {
 		if err != nil {
 			return nil, fmt.Errorf("not in a festival: %w", err)
 		}
+	}
+	if res := resolveStandaloneWorkflow(ctx); res != nil {
+		return nil, festerrors.Validation("this directory holds a standalone workflow, and this command would act on the linked festival instead").
+			WithField("workflow_doc", res.WorkflowDoc).
+			WithField("festival", festivalPath).
+			WithHint("pass --phase <phase> to act on the linked festival, or run it from inside the festival")
 	}
 	if err := lifecycle.EnforceRitualRun(ctx, festivalPath, "fest workflow"); err != nil {
 		return nil, err

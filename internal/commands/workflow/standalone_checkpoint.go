@@ -46,8 +46,12 @@ type standaloneCheckpoint struct {
 
 // resolveStandaloneWorkflow reports the standalone workflow that owns cwd, or
 // nil when cwd belongs to a festival (or to nothing), in which case the caller
-// falls through to the festival navigator and its own errors.
+// falls through to the festival navigator and its own errors. An explicit
+// --phase names a festival phase, so it always yields nil.
 func resolveStandaloneWorkflow(ctx context.Context) *standalone.Result {
+	if phaseFlag != "" {
+		return nil
+	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return nil
