@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Obedience-Corp/fest/internal/commands/shared"
+	festerrors "github.com/Obedience-Corp/fest/internal/errors"
 	"github.com/Obedience-Corp/fest/internal/guidance"
 	wf "github.com/Obedience-Corp/fest/internal/guidance/workflow"
 	"github.com/Obedience-Corp/fest/internal/lifecycle"
@@ -220,6 +221,12 @@ func getWorkflowNavigator(ctx context.Context) (*wf.Navigator, error) {
 		if err != nil {
 			return nil, fmt.Errorf("not in a festival: %w", err)
 		}
+	}
+	if res := resolveStandaloneWorkflow(ctx); res != nil {
+		return nil, festerrors.Validation("this directory holds a standalone workflow, and this command would act on the linked festival instead").
+			WithField("workflow_doc", res.WorkflowDoc).
+			WithField("festival", festivalPath).
+			WithHint("pass --phase <phase> to act on the linked festival, or run it from inside the festival")
 	}
 	if err := lifecycle.EnforceRitualRun(ctx, festivalPath, "fest workflow"); err != nil {
 		return nil, err

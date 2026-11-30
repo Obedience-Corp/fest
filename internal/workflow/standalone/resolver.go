@@ -10,7 +10,9 @@
 //     Detected at cwd only (D013).
 //  4. Linked festival: a fest link on cwd or any ancestor. A link to the
 //     camp root covers every directory in the camp, so it must not shadow
-//     a workflow document sitting in cwd.
+//     a usable workflow in cwd: a tracked runtime, or a WORKFLOW.md with at
+//     least one step. A WORKFLOW.md that yields no step (an unrelated doc
+//     that shares the name) leaves the link in charge.
 //  5. None: no signal found.
 package standalone
 
@@ -73,11 +75,11 @@ func Resolve(ctx context.Context, startDir string) (*Result, error) {
 	festPath := fest.Path
 	if festErr == nil && festPath != "" {
 		if fest.Linked {
-			res, err := checkCwdForStandalone(ctx, absStart)
+			res, err := usableCwdWorkflow(ctx, absStart)
 			if err != nil {
 				return nil, err
 			}
-			if res.Mode != ModeNone {
+			if res != nil {
 				return res, nil
 			}
 		}
@@ -111,6 +113,26 @@ func Resolve(ctx context.Context, startDir string) (*Result, error) {
 	// directories — `fest next` from a child directory of a workflow does
 	// not pick it up.
 	return checkCwdForStandalone(ctx, absStart)
+}
+
+// usableCwdWorkflow returns the standalone workflow in startDir when it can
+// outrank a linked festival, or nil when the link should win.
+func usableCwdWorkflow(ctx context.Context, startDir string) (*Result, error) {
+	res, err := checkCwdForStandalone(ctx, startDir)
+	if err != nil {
+		return nil, err
+	}
+	switch res.Mode {
+	case ModeTracked:
+		return res, nil
+	case ModeAnonymous:
+		if ValidateWorkflowDoc(ctx, res.WorkflowDoc) != nil {
+			return nil, nil
+		}
+		return res, nil
+	default:
+		return nil, nil
+	}
 }
 
 func checkCwdForStandalone(ctx context.Context, startDir string) (*Result, error) {

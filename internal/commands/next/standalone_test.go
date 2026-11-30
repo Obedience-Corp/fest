@@ -283,3 +283,72 @@ links:
 		t.Errorf("fest next should route to the local WORKFLOW.md, got:\n%s", out)
 	}
 }
+
+func TestRunStandaloneNext_CompletedRunReportsComplete(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	doc := writeWFDoc(t, dir)
+	store := localstore.Open(filepath.Join(dir, ".workflow"), doc)
+	if err := store.Init(ctx, localstore.InitOptions{WorkflowID: "wf-test"}); err != nil {
+		t.Fatal(err)
+	}
+	runID, err := store.StartRun(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, evt := range []localstore.Event{
+		{EventType: localstore.EventStepStart, RunID: runID, StepIndex: 1},
+		{EventType: localstore.EventStepDone, RunID: runID, StepIndex: 1},
+		{EventType: localstore.EventWorkflowRunCompleted, RunID: runID},
+	} {
+		if err := store.AppendEvent(ctx, evt); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res := &standalone.Result{
+		Mode:        standalone.ModeTracked,
+		StartDir:    dir,
+		WorkflowDoc: doc,
+		RuntimeDir:  filepath.Join(dir, ".workflow"),
+	}
+	out, err := captureStdoutErr(t, func() error {
+		return runStandaloneNext(ctx, res, RenderOptions{})
+	})
+	if err != nil {
+		t.Fatalf("fest next on a completed run: %v", err)
+	}
+	if !strings.Contains(out, "workflow complete") || !strings.Contains(out, "fest workflow start") {
+		t.Errorf("want a completed-run view pointing at fest workflow start, got:\n%s", out)
+	}
+}
+
+func TestRunStandaloneNext_AbandonedRunStillErrors(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	doc := writeWFDoc(t, dir)
+	store := localstore.Open(filepath.Join(dir, ".workflow"), doc)
+	if err := store.Init(ctx, localstore.InitOptions{WorkflowID: "wf-test"}); err != nil {
+		t.Fatal(err)
+	}
+	runID, err := store.StartRun(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AppendEvent(ctx, localstore.Event{EventType: localstore.EventWorkflowRunAbandoned, RunID: runID}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := &standalone.Result{
+		Mode:        standalone.ModeTracked,
+		StartDir:    dir,
+		WorkflowDoc: doc,
+		RuntimeDir:  filepath.Join(dir, ".workflow"),
+	}
+	_, err = captureStdoutErr(t, func() error {
+		return runStandaloneNext(ctx, res, RenderOptions{})
+	})
+	if err == nil {
+		t.Fatal("fest next on an abandoned run should still report no active run")
+	}
+}

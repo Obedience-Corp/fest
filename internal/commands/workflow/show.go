@@ -3,7 +3,6 @@ package workflow
 import (
 	"context"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
@@ -54,13 +53,8 @@ Shows:
 func runShow(ctx context.Context, stepNum int) error {
 	// Standalone-resolver integration. Standing inside a festival wins; tracked
 	// and anonymous standalone modes route to runStandaloneShow.
-	cwd, _ := os.Getwd()
-	if res, resErr := standalone.Resolve(ctx, cwd); resErr == nil {
-		switch res.Mode {
-		case standalone.ModeTracked, standalone.ModeAnonymous:
-			return runStandaloneShow(ctx, res, stepNum)
-		}
-		// ModeFestival or ModeNone: fall through to existing festival flow.
+	if res := resolveStandaloneWorkflow(ctx); res != nil {
+		return runStandaloneShow(ctx, res, stepNum)
 	}
 
 	nav, err := getWorkflowNavigator(ctx)

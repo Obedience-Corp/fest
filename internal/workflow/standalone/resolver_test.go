@@ -169,6 +169,8 @@ func TestResolve_ContextCancelled(t *testing.T) {
 	}
 }
 
+const steppedWorkflowDoc = "# wf\n\n## Step 1: ALIGN\n\n**Goal:** g\n"
+
 func newCampWithRootLinkedRitual(t *testing.T) (campRoot, ritualDir string) {
 	t.Helper()
 	campRoot = t.TempDir()
@@ -195,7 +197,7 @@ links:
 func TestResolve_WorkflowDocOutranksAncestorLink(t *testing.T) {
 	campRoot, _ := newCampWithRootLinkedRitual(t)
 	dir := filepath.Join(campRoot, "workflow", "explore", "docs-agent")
-	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# wf\n")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), steppedWorkflowDoc)
 
 	r, err := Resolve(context.Background(), dir)
 	if err != nil {
@@ -212,7 +214,7 @@ func TestResolve_WorkflowDocOutranksAncestorLink(t *testing.T) {
 func TestResolve_TrackedWorkflowOutranksAncestorLink(t *testing.T) {
 	campRoot, _ := newCampWithRootLinkedRitual(t)
 	dir := filepath.Join(campRoot, "workflow", "explore", "docs-agent")
-	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# wf\n")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), steppedWorkflowDoc)
 	writeF(t, filepath.Join(dir, ".workflow", "workflow.yaml"), "workflow_id: wf-docs\n")
 
 	r, err := Resolve(context.Background(), dir)
@@ -243,7 +245,7 @@ func TestResolve_LinkStillAppliesWithoutWorkflowDoc(t *testing.T) {
 func TestResolve_InsideFestivalOutranksWorkflowDoc(t *testing.T) {
 	_, ritualDir := newCampWithRootLinkedRitual(t)
 	dir := filepath.Join(ritualDir, "notes")
-	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# wf\n")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), steppedWorkflowDoc)
 
 	r, err := Resolve(context.Background(), dir)
 	if err != nil {
@@ -263,7 +265,7 @@ links:
     festival_path: festivals/ritual/outreach-RI-OR0001
 `)
 	dir := filepath.Join(campRoot, "projects", "app")
-	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# wf\n")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), steppedWorkflowDoc)
 
 	r, err := Resolve(context.Background(), dir)
 	if err != nil {
@@ -287,5 +289,32 @@ func TestResolve_LinkedFestivalReportsLinked(t *testing.T) {
 	}
 	if r.Mode != ModeFestival || !r.Linked {
 		t.Fatalf("got Mode=%q Linked=%v, want a linked festival", r.Mode, r.Linked)
+	}
+}
+
+func TestResolve_StepLessWorkflowDocDoesNotOutrankLink(t *testing.T) {
+	campRoot, ritualDir := newCampWithRootLinkedRitual(t)
+	dir := filepath.Join(campRoot, "projects", "app")
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# How we work\n\nProse, no steps.\n")
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeFestival || r.FestivalPath != ritualDir {
+		t.Fatalf("got Mode=%q FestivalPath=%q, want the linked festival", r.Mode, r.FestivalPath)
+	}
+}
+
+func TestResolve_StepLessWorkflowDocUnlinkedStaysAnonymous(t *testing.T) {
+	dir := t.TempDir()
+	writeF(t, filepath.Join(dir, "WORKFLOW.md"), "# How we work\n")
+
+	r, err := Resolve(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mode != ModeAnonymous {
+		t.Fatalf("Mode = %q, want %q", r.Mode, ModeAnonymous)
 	}
 }

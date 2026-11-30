@@ -17,6 +17,9 @@ import (
 const standaloneStatusRenderComplete = "complete"
 
 func runStandaloneStatus(ctx context.Context, jsonOutput bool) (bool, error) {
+	if phaseFlag != "" {
+		return false, nil
+	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return false, nil

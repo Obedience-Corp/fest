@@ -164,15 +164,11 @@ past a checkpoint. After a rejection, advance re-submits the revised step.`,
 }
 
 func runAdvance(ctx context.Context) error {
-	cwd, _ := os.Getwd()
-	if res, resErr := standalone.Resolve(ctx, cwd); resErr == nil {
-		switch res.Mode {
-		case standalone.ModeAnonymous:
-			return runAdvanceBootstrap(ctx, res)
-		case standalone.ModeTracked:
+	if res := resolveStandaloneWorkflow(ctx); res != nil {
+		if res.Mode == standalone.ModeTracked {
 			return runAdvanceTracked(ctx, res)
 		}
-		// ModeFestival or ModeNone: fall through to festival navigator.
+		return runAdvanceBootstrap(ctx, res)
 	}
 
 	nav, err := getWorkflowNavigator(ctx)
