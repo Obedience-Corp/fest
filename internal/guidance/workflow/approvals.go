@@ -41,7 +41,8 @@ func (n *Navigator) expectApprovalOutcome(outcome approvalkit.Outcome, reason st
 //
 // The workflow is waiting when its current step has a blocking checkpoint that
 // routes to a human (needsHumanApproval, the same predicate the approval-needed
-// notification uses) and the step is not blocked on a revision. A checkpoint a
+// notification uses) and the step is not blocked on a revision, or when a step a
+// person rejected has been revised and handed back to them. A checkpoint a
 // configured judge will decide is never reported: it is not waiting on a human.
 //
 // Reporting is best-effort and silent outside a campaign; see
@@ -72,10 +73,14 @@ func (n *Navigator) waitingCheckpoint(ctx context.Context) *campledger.Waiting {
 		return nil
 	}
 	step := n.steps[stepNum-1]
-	if !n.needsHumanApproval(ctx, step) {
+	state := n.workflowState.GetStepState(stepNum)
+	// A person who rejected the step decides on its revision too, even when a
+	// judge would decide a fresh checkpoint.
+	resubmitted := state.AwaitingReview()
+	if !resubmitted && !n.needsHumanApproval(ctx, step) {
 		return nil
 	}
-	if state := n.workflowState.GetStepState(stepNum); state != nil {
+	if state != nil && !resubmitted {
 		switch state.Status {
 		case StepStatusBlocked, StepStatusFailedRemediation, StepStatusCompleted, StepStatusSkipped:
 			// Blocked and failed-with-remediation wait on a revision, not on

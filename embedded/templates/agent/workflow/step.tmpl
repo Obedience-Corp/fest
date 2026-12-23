@@ -62,14 +62,21 @@ HUMAN APPROVAL REQUIRED
 {{end}}
 ───────────────────────────────────────────────────────────────────────────────
 Progress: Step {{.StepNumber}}/{{.TotalSteps}} | Phase: {{.PhaseName}} | Type: {{.PhaseType}}
-{{if eq .Status "blocked"}}
+{{if .Resubmitted}}
+This step was rejected: {{.Feedback}}
+The revision has been re-submitted and is waiting for the user's decision.
+Wait for the user; do not approve it yourself.
+{{else if eq .Status "blocked"}}
 This step is BLOCKED: {{.Feedback}}
 {{if .Followups}}
 Fixes the judge requires (address every item, then re-submit):
 {{range .Followups}}  - {{.}}
 {{end}}{{end}}
 Address the feedback and try again.
-{{if .JudgeRetryAvailable}}
+{{if .CanResubmit}}
+When the revision is ready, submit it for review again:
+  fest workflow advance
+{{end}}{{if .JudgeRetryAvailable}}
 When the revised evidence is ready, re-run the approval judge:
   fest workflow judge
 {{end}}
