@@ -50,12 +50,15 @@ type WorkflowEvent struct {
 	RemediationPhase string
 	DecisionActor    string
 	DecisionSummary  string
-	Followups        []string
-	JudgeStatus      string
-	JudgeCommand     string
-	JudgeDetail      string
-	JudgePid         int
-	JudgeRunID       string
+	// ApprovalMode and ApprovalModeSource; see DecisionMetadata.
+	ApprovalMode       string
+	ApprovalModeSource string
+	Followups          []string
+	JudgeStatus        string
+	JudgeCommand       string
+	JudgeDetail        string
+	JudgePid           int
+	JudgeRunID         string
 	// JudgeConfidence and JudgeEvidenceStatus carry the rest of the verdict the
 	// judge returned beyond its decision and reason.
 	JudgeConfidence     *float64
@@ -92,6 +95,10 @@ type DecisionMetadata struct {
 	// blocker when a gate step was approved, so the record shows the gate was
 	// not approved blind to them.
 	DeferredBlockers int
+	// ApprovalMode and ApprovalModeSource are the explicitly configured
+	// approvals.mode the decision was made under and the file that set it.
+	ApprovalMode       string
+	ApprovalModeSource string
 }
 
 // Judge lifecycle status values recorded on StepState.Judge.
@@ -849,13 +856,15 @@ func EmitStepDoneWithFeedbackEvents(phaseName string, step int, feedback string)
 // EmitStepDoneWithDecisionEvents generates completion events with decision metadata.
 func EmitStepDoneWithDecisionEvents(phaseName string, step int, feedback string, decision DecisionMetadata) []WorkflowEvent {
 	return []WorkflowEvent{{
-		EventType:        "wf_step_done",
-		Phase:            phaseName,
-		Step:             step,
-		Feedback:         feedback,
-		DecisionActor:    decision.Actor,
-		DecisionSummary:  decision.Summary,
-		DeferredBlockers: decision.DeferredBlockers,
+		EventType:          "wf_step_done",
+		Phase:              phaseName,
+		Step:               step,
+		Feedback:           feedback,
+		DecisionActor:      decision.Actor,
+		DecisionSummary:    decision.Summary,
+		ApprovalMode:       decision.ApprovalMode,
+		ApprovalModeSource: decision.ApprovalModeSource,
+		DeferredBlockers:   decision.DeferredBlockers,
 	}}
 }
 
@@ -877,13 +886,15 @@ func EmitStepBlockEvents(phaseName string, step int, feedback string) []Workflow
 // EmitStepBlockWithDecisionEvents generates blocking events with decision metadata.
 func EmitStepBlockWithDecisionEvents(phaseName string, step int, feedback string, decision DecisionMetadata) []WorkflowEvent {
 	return []WorkflowEvent{{
-		EventType:       "wf_step_block",
-		Phase:           phaseName,
-		Step:            step,
-		Feedback:        feedback,
-		Followups:       decision.Followups,
-		DecisionActor:   decision.Actor,
-		DecisionSummary: decision.Summary,
+		EventType:          "wf_step_block",
+		Phase:              phaseName,
+		Step:               step,
+		Feedback:           feedback,
+		Followups:          decision.Followups,
+		DecisionActor:      decision.Actor,
+		DecisionSummary:    decision.Summary,
+		ApprovalMode:       decision.ApprovalMode,
+		ApprovalModeSource: decision.ApprovalModeSource,
 	}}
 }
 
@@ -896,14 +907,16 @@ func EmitStepFailRemediationEvents(phaseName string, step int, feedback, remedia
 // EmitStepFailRemediationWithDecisionEvents generates failed-remediation events with decision metadata.
 func EmitStepFailRemediationWithDecisionEvents(phaseName string, step int, feedback, remediationPhase string, decision DecisionMetadata) []WorkflowEvent {
 	return []WorkflowEvent{{
-		EventType:        "wf_step_fail_remediation",
-		Phase:            phaseName,
-		Step:             step,
-		Feedback:         feedback,
-		Followups:        decision.Followups,
-		RemediationPhase: remediationPhase,
-		DecisionActor:    decision.Actor,
-		DecisionSummary:  decision.Summary,
+		EventType:          "wf_step_fail_remediation",
+		Phase:              phaseName,
+		Step:               step,
+		Feedback:           feedback,
+		Followups:          decision.Followups,
+		RemediationPhase:   remediationPhase,
+		DecisionActor:      decision.Actor,
+		DecisionSummary:    decision.Summary,
+		ApprovalMode:       decision.ApprovalMode,
+		ApprovalModeSource: decision.ApprovalModeSource,
 	}}
 }
 

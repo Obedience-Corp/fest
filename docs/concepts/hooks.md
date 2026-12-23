@@ -20,6 +20,10 @@ Related:
 Human gates are **not** hooks. No `hooks.enabled` / level / per-hook switch can
 disable them.
 
+Checkpoints of class `operator_attestation` also wait for a person by default.
+[`approvals.mode: auto`](../configuration.md#approvals) lets the approval judge
+decide them; `approvals.mode: human` keeps every checkpoint away from the judge.
+
 ## Declaration layers
 
 Hook **definitions** live only at three layers. Each layer overrides the
@@ -329,7 +333,7 @@ executables can read the existing `FEST_*` environment and JSON stdin context.
 Both events use level `workflow` and timing `post` (after entering the step,
 not after approval).
 
-APPROVAL notifies for `approval: human-required`, operator-attestation checkpoints,
+In the default `approvals.mode`, APPROVAL notifies for `approval: human-required`, operator-attestation checkpoints,
 and artifact-review checkpoints without a configured approval judge. It does not
 notify for artifact reviews delegated to a judge, for successful approvals, or
 for repeated reads of the same checkpoint. If a command initializes a checkpoint

@@ -36,6 +36,10 @@ Step {{.StepNumber}}: {{.StepName}}
 
 HUMAN APPROVAL REQUIRED
 {{- end}}
+{{- if .ApprovalMode}}
+
+Approvals: {{.ApprovalMode}}
+{{- end}}
 {{- if .PhaseBlockers}}
 
 {{.PhaseBlockers}}
@@ -137,7 +141,7 @@ This step requires explicit operator confirmation before proceeding.
 - Approve and continue: fest workflow approve
 - Reject with feedback: fest workflow reject --reason "..."
 {{- if .OperatorAttestation}}
-- This checkpoint requires human attestation and cannot be delegated to a judge.
+- This checkpoint requires human attestation under the current approvals.mode and cannot be delegated to a judge.
 {{- else}}
 - Delegate this decision to a judge so future checkpoints do not wait on a human.
   Tell the user: install the reference judge with

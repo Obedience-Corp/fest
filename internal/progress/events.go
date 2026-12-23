@@ -117,11 +117,15 @@ type ProgressEvent struct {
 	RemediationPhase string   `json:"remediation_phase,omitempty"`
 	DecisionActor    string   `json:"decision_actor,omitempty"`
 	DecisionSummary  string   `json:"decision_summary,omitempty"`
-	JudgeStatus      string   `json:"judge_status,omitempty"`
-	JudgeCommand     string   `json:"judge_command,omitempty"`
-	JudgeDetail      string   `json:"judge_detail,omitempty"`
-	JudgePid         int      `json:"judge_pid,omitempty"`
-	JudgeRunID       string   `json:"judge_run_id,omitempty"`
+	// ApprovalMode is the explicitly configured approvals.mode a checkpoint
+	// decision was made under, and ApprovalModeSource the file that set it.
+	ApprovalMode       string `json:"approval_mode,omitempty"`
+	ApprovalModeSource string `json:"approval_mode_source,omitempty"`
+	JudgeStatus        string `json:"judge_status,omitempty"`
+	JudgeCommand       string `json:"judge_command,omitempty"`
+	JudgeDetail        string `json:"judge_detail,omitempty"`
+	JudgePid           int    `json:"judge_pid,omitempty"`
+	JudgeRunID         string `json:"judge_run_id,omitempty"`
 	// JudgeConfidence and JudgeEvidenceStatus complete the recorded verdict on
 	// wf_judge_returned. Both are optional: a judge may report neither.
 	JudgeConfidence     *float64 `json:"judge_confidence,omitempty"`

@@ -39,6 +39,7 @@ type Navigator struct {
 	// nextApprovalReport is why the transition being persisted ends a pending
 	// approval; see expectApprovalOutcome.
 	nextApprovalReport *approvalReport
+	approvalPolicy     ApprovalPolicy
 }
 
 // Ensure Navigator implements guidance.Navigator.
@@ -179,6 +180,7 @@ func (n *Navigator) Initialize(ctx context.Context) error {
 	}
 
 	n.steps = steps
+	n.applyApprovalMode(ctx)
 
 	// Load or initialize state (using stateKey for proper namespacing)
 	sk := n.stateKey()
@@ -409,6 +411,7 @@ func (n *Navigator) ApproveWithDecision(ctx context.Context, decision DecisionMe
 // ApproveWithAudit approves a blocking checkpoint, recording durable audit
 // text and decision metadata, then advances.
 func (n *Navigator) ApproveWithAudit(ctx context.Context, feedback string, decision DecisionMetadata) error {
+	decision = n.approvalPolicy.stamp(decision)
 	if err := n.EnsureInitialized(); err != nil {
 		return err
 	}
@@ -464,6 +467,7 @@ func (n *Navigator) Reject(ctx context.Context, reason string) error {
 
 // RejectWithDecision rejects the current step with feedback and decision metadata.
 func (n *Navigator) RejectWithDecision(ctx context.Context, reason string, decision DecisionMetadata) error {
+	decision = n.approvalPolicy.stamp(decision)
 	if err := n.EnsureInitialized(); err != nil {
 		return err
 	}
@@ -516,6 +520,7 @@ func (n *Navigator) RejectWithRemediation(ctx context.Context, reason, remediati
 
 // RejectWithRemediationDecision records a failed gate with decision metadata.
 func (n *Navigator) RejectWithRemediationDecision(ctx context.Context, reason, remediationPhase string, decision DecisionMetadata) error {
+	decision = n.approvalPolicy.stamp(decision)
 	if err := n.EnsureInitialized(); err != nil {
 		return err
 	}
@@ -598,6 +603,7 @@ func terminalJudgeRunID(state *StepState, decision DecisionMetadata) (string, bo
 // ApplyJudgeApproval atomically records an owned verdict and advances the
 // checkpoint. The caller must hold the checkpoint's cross-process lock.
 func (n *Navigator) ApplyJudgeApproval(ctx context.Context, step int, runID, audit string, decision DecisionMetadata, extras JudgeVerdictExtras) (bool, error) {
+	decision = n.approvalPolicy.stamp(decision)
 	if err := n.EnsureInitialized(); err != nil {
 		return false, err
 	}
@@ -630,6 +636,7 @@ func (n *Navigator) ApplyJudgeApproval(ctx context.Context, step int, runID, aud
 // ApplyJudgeRejection atomically records an owned verdict and blocks the
 // checkpoint. The caller must hold the checkpoint's cross-process lock.
 func (n *Navigator) ApplyJudgeRejection(ctx context.Context, step int, runID, audit string, decision DecisionMetadata, extras JudgeVerdictExtras) (bool, error) {
+	decision = n.approvalPolicy.stamp(decision)
 	if err := n.EnsureInitialized(); err != nil {
 		return false, err
 	}

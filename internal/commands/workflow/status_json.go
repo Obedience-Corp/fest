@@ -45,6 +45,12 @@ type workflowStatusJSON struct {
 	AwaitingApproval bool   `json:"awaiting_approval,omitempty"`
 	Feedback         string `json:"feedback,omitempty"`
 	DocHashChanged   bool   `json:"doc_hash_changed,omitempty"`
+	// ApprovalMode is the effective approvals.mode and ApprovalModeSource the
+	// file that set it, empty for the default. ApprovalModeError replaces the
+	// mode when it cannot be resolved. Additive to fest.workflow.status/v1.
+	ApprovalMode       string `json:"approval_mode,omitempty"`
+	ApprovalModeSource string `json:"approval_mode_source,omitempty"`
+	ApprovalModeError  string `json:"approval_mode_error,omitempty"`
 }
 
 // workflowStatusStepJSON is one step entry in the structured snapshot.
@@ -168,6 +174,12 @@ func collectWorkflowStatus(ctx context.Context, nav *wf.Navigator) workflowStatu
 	if !out.Complete {
 		current := state.CurrentStep
 		out.CurrentStep = &current
+	}
+
+	policy := nav.ApprovalPolicy()
+	out.ApprovalMode, out.ApprovalModeSource = string(policy.Mode), policy.Source
+	if policy.Err != nil {
+		out.ApprovalMode, out.ApprovalModeError = "", policy.Err.Error()
 	}
 
 	hookRuns := recentHookRunsByStep(ctx, nav)

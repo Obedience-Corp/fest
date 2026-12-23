@@ -54,6 +54,9 @@ HUMAN APPROVAL REQUIRED
 {{end}}
 {{- if .IsBlocking}}
 **Checkpoint:** This step requires user approval before proceeding
+{{- if .ApprovalMode}}
+**Approvals:** {{.ApprovalMode}}
+{{- end}}
 {{else}}
 **Checkpoint:** None — proceed when complete
 {{end}}

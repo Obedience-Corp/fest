@@ -148,6 +148,33 @@ fest hooks list --json
 Full guide: [docs/concepts/hooks.md](concepts/hooks.md). Judge orientation contract:
 [docs/concepts/hook-evidence-contract.md](concepts/hook-evidence-contract.md).
 
+## Approvals
+
+`approvals.mode` decides who clears a festival's blocking checkpoints. Set it for
+every festival in `festivals/.festival/config.yaml`, or for one festival in its
+`fest.yaml`. The festival's own value wins, whether it is stricter or looser.
+
+```yaml
+approvals:
+  mode: auto   # human | judge | auto
+```
+
+| Mode | `artifact_review` | `operator_attestation` |
+| --- | --- | --- |
+| `judge` (default) | The approval judge, or a person if none is configured | A person |
+| `auto` | The approval judge | The approval judge |
+| `human` | A person | A person |
+
+- `auto` needs an [approval judge](#lifecycle-hooks). Without one, checkpoints
+  still wait for a person, and `fest next` says so.
+- Under `auto`, a rejection still blocks the step until the work is fixed and
+  resubmitted with `fest workflow judge`.
+- Steps marked `approval: human-required` need a person in every mode.
+- An unknown mode, or a config file that cannot be read, stops checkpoints with
+  an error.
+
+`fest workflow status` shows the mode and the file that set it.
+
 ## Environment Variables
 
 fest respects the following environment variables:

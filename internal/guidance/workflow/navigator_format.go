@@ -116,8 +116,9 @@ func (n *Navigator) formatCheckpoint(ctx context.Context, step WorkflowStep) (st
 		"JudgeCommand":           judgeCommand,
 		"OperatorAttestation":    ClassifyCheckpoint(step) == CheckpointClassOperatorAttestation,
 		"SkippedHooksUndeclared": n.skippedUndeclaredLine(ctx, step),
-		"HumanApprovalRequired":  strings.EqualFold(strings.TrimSpace(step.Approval), "human-required"),
+		"HumanApprovalRequired":  isHumanRequiredStep(step),
 		"PhaseBlockers":          n.gateBlockersBlock(),
+		"ApprovalMode":           n.approvalPolicy.Describe(),
 	}
 
 	return agent.Render("workflow/checkpoint", data)
@@ -247,6 +248,7 @@ func (n *Navigator) formatStep(ctx context.Context, step WorkflowStep, stepState
 		"SkippedHooksUndeclared": n.skippedUndeclaredLine(ctx, step),
 		"HumanApprovalRequired":  strings.EqualFold(strings.TrimSpace(step.Approval), "human-required"),
 		"PhaseBlockers":          n.gateBlockersBlock(),
+		"ApprovalMode":           n.approvalPolicy.Describe(),
 	}
 
 	return agent.Render("workflow/step", data)

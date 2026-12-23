@@ -146,6 +146,16 @@ func runStatus(ctx context.Context, jsonOutput bool) error {
 	}
 	sb.WriteString("\n\n")
 
+	if policy := nav.ApprovalPolicy(); policy.Err != nil {
+		sb.WriteString(ui.Label("Approvals: "))
+		sb.WriteString(ui.Warning(policy.Err.Error()))
+		sb.WriteString("\n\n")
+	} else if line := policy.Describe(); line != "" {
+		sb.WriteString(ui.Label("Approvals: "))
+		sb.WriteString(line)
+		sb.WriteString("\n\n")
+	}
+
 	if nav.IsGate() {
 		if tasks := nav.PhaseTasks(); tasks != nil {
 			if block := wf.FormatPhaseBlockers(tasks.Blocked); block != "" {

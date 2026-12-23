@@ -668,6 +668,8 @@ func (s *Store) QueueWorkflowEvents(events []wf.WorkflowEvent) {
 			RemediationPhase:        we.RemediationPhase,
 			DecisionActor:           we.DecisionActor,
 			DecisionSummary:         we.DecisionSummary,
+			ApprovalMode:            we.ApprovalMode,
+			ApprovalModeSource:      we.ApprovalModeSource,
 			JudgeStatus:             we.JudgeStatus,
 			JudgeCommand:            we.JudgeCommand,
 			JudgeDetail:             we.JudgeDetail,
