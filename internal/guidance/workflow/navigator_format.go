@@ -245,6 +245,9 @@ func (n *Navigator) formatStep(ctx context.Context, step WorkflowStep, stepState
 		"JudgeRetryAvailable": stepState.Status == StepStatusBlocked &&
 			ClassifyCheckpoint(step) != CheckpointClassOperatorAttestation &&
 			IsJudgeRejection(stepState) && n.approvalJudgeConfigured(ctx),
+		"Resubmitted": stepState.AwaitingReview(),
+		"CanResubmit": stepState.Status == StepStatusBlocked && step.Checkpoint.IsBlocking() &&
+			!IsJudgeRejection(stepState),
 		"SkippedHooksUndeclared": n.skippedUndeclaredLine(ctx, step),
 		"HumanApprovalRequired":  strings.EqualFold(strings.TrimSpace(step.Approval), "human-required"),
 		"PhaseBlockers":          n.gateBlockersBlock(),

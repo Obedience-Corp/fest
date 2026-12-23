@@ -7503,7 +7503,8 @@ This command:
 
 If the current step has a blocking checkpoint, advance records that the work
 is done and stops there, awaiting approval. Only 'fest workflow approve' moves
-past a checkpoint. After a rejection, advance re-submits the revised step.
+past a checkpoint. After you reject a step, advance re-submits the revision and
+you decide again. After an approval judge rejects one, use 'fest workflow judge'.
 
 ```
 fest workflow advance [flags]
@@ -7793,9 +7794,8 @@ to reject and request revisions.
 
 The feedback will be recorded in the workflow state for reference.
 
-In a standalone workflow (a WORKFLOW.md outside a festival) the step stays
-blocked after a rejection until the revised work is re-submitted with
-'fest workflow advance'.
+The step stays blocked after a rejection until the revised work is re-submitted
+with 'fest workflow advance', which asks you to decide again.
 
 --expect-step N refuses the rejection, changing nothing, unless the checkpoint
 is at step N.

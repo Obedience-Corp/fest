@@ -51,6 +51,10 @@ const (
 	// previously failed remediation step for re-evaluation.
 	EventWorkflowStepRecheck EventType = "wf_step_recheck"
 
+	// EventWorkflowStepResubmit records that a step a person rejected was
+	// revised and is waiting for that person to decide again.
+	EventWorkflowStepResubmit EventType = "wf_step_resubmit"
+
 	// EventWorkflowJudgeRecheck records that a judge-owned rejection is being
 	// reopened for a new approval-judge evaluation.
 	EventWorkflowJudgeRecheck EventType = "wf_judge_recheck"
@@ -571,6 +575,7 @@ func materializeWorkflowState(events []ProgressEvent) *wf.FestivalWorkflowState 
 		case EventWorkflowStepBlock:
 			ss := phaseState.GetOrCreateStepState(e.Step)
 			ss.Status = wf.StepStatusBlocked
+			ss.Resubmitted = false
 			ss.Feedback = e.Feedback
 			ss.Followups = e.Followups
 			recordDecision(ss, e)
@@ -594,6 +599,9 @@ func materializeWorkflowState(events []ProgressEvent) *wf.FestivalWorkflowState 
 				ss.DecisionAt = nil
 				ss.Judge = nil
 			}
+
+		case EventWorkflowStepResubmit:
+			phaseState.ResubmitRejection(e.Step)
 
 		case EventWorkflowJudgeRecheck:
 			ss := phaseState.GetOrCreateStepState(e.Step)
@@ -772,6 +780,14 @@ func generateWorkflowEventsFromYAML(state *wf.FestivalWorkflowState) []ProgressE
 					DecisionActor:   ss.DecisionActor,
 					DecisionSummary: ss.DecisionSummary,
 				})
+				if ss.Resubmitted {
+					events = append(events, ProgressEvent{
+						Timestamp: ts,
+						Event:     EventWorkflowStepResubmit,
+						Phase:     phaseName,
+						Step:      i,
+					})
+				}
 
 			case wf.StepStatusFailedRemediation:
 				ts := initTS.Add(time.Duration(i) * time.Second)

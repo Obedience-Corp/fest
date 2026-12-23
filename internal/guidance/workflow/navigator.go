@@ -724,6 +724,30 @@ func (n *Navigator) ReopenJudgeRejection(ctx context.Context, step int) error {
 	return n.savedThenReport(ctx, n.workflowState.Save(ctx, n.festivalPath, sk), approvalReasonMovedOn)
 }
 
+// ResubmitRejection hands the current step back to the person who rejected it
+// and reports it to the campaign as waiting on them again.
+func (n *Navigator) ResubmitRejection(ctx context.Context, step int) error {
+	if err := n.EnsureInitialized(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !n.workflowState.ResubmitRejection(step) {
+		return errors.Validation("current step is not blocked by a person's rejection").
+			WithField("step", step)
+	}
+
+	if n.store != nil {
+		n.store.QueueWorkflowEvents(EmitStepResubmitEvents(n.stateKey(), step))
+	}
+	if err := n.saveTransition(ctx, step); err != nil {
+		return err
+	}
+	n.queueNotification(ctx, hooks.ApprovalNotifyName, hooks.VerbWorkflowApprovalNeeded, step)
+	return nil
+}
+
 // GetWorkflowState returns the current workflow state.
 func (n *Navigator) GetWorkflowState() *WorkflowState {
 	return n.workflowState

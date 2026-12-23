@@ -259,6 +259,10 @@ type StepState struct {
 	// StepStatusFailedRemediation. Empty for any other status.
 	RemediationPhase string `yaml:"remediation_phase,omitempty" json:"remediation_phase,omitempty"`
 
+	// Resubmitted is true once a step a person rejected has been revised and
+	// handed back to them. The step stays blocked until they decide again.
+	Resubmitted bool `yaml:"resubmitted,omitempty" json:"resubmitted,omitempty"`
+
 	// DecisionActor identifies who made the checkpoint decision.
 	DecisionActor string `yaml:"decision_actor,omitempty" json:"decision_actor,omitempty"`
 
@@ -660,6 +664,7 @@ func (s *WorkflowState) RejectWithDecision(feedback string, decision DecisionMet
 	state := s.GetOrCreateStepState(s.CurrentStep)
 	s.cancelCurrentJudge("superseded by manual rejection")
 	state.Status = StepStatusBlocked
+	state.Resubmitted = false
 	state.Feedback = feedback
 	state.Followups = decision.Followups
 	state.RemediationPhase = ""
@@ -749,6 +754,26 @@ func (s *WorkflowState) ReopenJudgeRejection(step int) bool {
 	state.DecisionSummary = ""
 	state.DecisionAt = nil
 	state.Judge = nil
+	s.UpdatedAt = time.Now().UTC()
+	return true
+}
+
+// AwaitingReview reports whether a step a person rejected has been revised and
+// is waiting for that person to decide again.
+func (s *StepState) AwaitingReview() bool {
+	return s != nil && s.Status == StepStatusBlocked && s.Resubmitted
+}
+
+// ResubmitRejection hands a step a person rejected back to them after a
+// revision. The step stays blocked with its feedback, so nothing except their
+// decision moves it on. A judge's own rejection is not eligible: that goes back
+// to the judge through ReopenJudgeRejection.
+func (s *WorkflowState) ResubmitRejection(step int) bool {
+	state := s.GetStepState(step)
+	if s.CurrentStep != step || state == nil || state.Status != StepStatusBlocked || IsJudgeRejection(state) {
+		return false
+	}
+	state.Resubmitted = true
 	s.UpdatedAt = time.Now().UTC()
 	return true
 }
@@ -935,6 +960,16 @@ func EmitStepRecheckEvents(phaseName string, step int) []WorkflowEvent {
 func EmitJudgeRecheckEvents(phaseName string, step int) []WorkflowEvent {
 	return []WorkflowEvent{{
 		EventType: "wf_judge_recheck",
+		Phase:     phaseName,
+		Step:      step,
+	}}
+}
+
+// EmitStepResubmitEvents generates an event for handing a rejected step back to
+// the person who rejected it.
+func EmitStepResubmitEvents(phaseName string, step int) []WorkflowEvent {
+	return []WorkflowEvent{{
+		EventType: "wf_step_resubmit",
 		Phase:     phaseName,
 		Step:      step,
 	}}

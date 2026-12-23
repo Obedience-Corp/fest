@@ -149,7 +149,8 @@ This command:
 
 If the current step has a blocking checkpoint, advance records that the work
 is done and stops there, awaiting approval. Only 'fest workflow approve' moves
-past a checkpoint. After a rejection, advance re-submits the revised step.`,
+past a checkpoint. After you reject a step, advance re-submits the revision and
+you decide again. After an approval judge rejects one, use 'fest workflow judge'.`,
 		Annotations: map[string]string{
 			// scope.Global so runAdvance can route to anonymous-bootstrap
 			// or tracked standalone runtimes outside a festival.
@@ -208,6 +209,9 @@ func runAdvance(ctx context.Context) error {
 	stepState := state.GetCurrentStepState()
 
 	// Handle blocked step
+	if stepState != nil && stepState.Status == wf.StepStatusBlocked && step.Checkpoint.IsBlocking() && !wf.IsJudgeRejection(stepState) {
+		return resubmitRejection(ctx, nav, currentStepNum, step)
+	}
 	if stepState != nil && stepState.Status == wf.StepStatusBlocked {
 		feedback := ""
 		if note := wf.DisplayFeedback(stepState.Feedback); note != "" {
@@ -236,6 +240,31 @@ func runAdvance(ctx context.Context) error {
 	// Show result
 	fmt.Printf("%s Step %d: %s completed\n", ui.Success("✓"), currentStepNum, step.Name)
 	return showNextStep(ctx, nav, steps)
+}
+
+// resubmitRejection hands a revised step back to the person who rejected it.
+// Only their decision moves the step on, so an approval judge is not offered
+// here even when one is configured.
+func resubmitRejection(ctx context.Context, nav *wf.Navigator, stepNum int, step wf.WorkflowStep) error {
+	return withJudgeStepLock(ctx, nav.Ctx.PhasePath, stepNum, func() error {
+		fresh, err := reloadWorkflowNavigator(ctx, nav)
+		if err != nil {
+			return err
+		}
+		if fresh.GetWorkflowState().GetStepState(stepNum).AwaitingReview() {
+			fresh.ReportApprovals(ctx)
+			fmt.Printf("%s Step %d: %s was already re-submitted\n", ui.Success("✓"), stepNum, step.Name)
+		} else {
+			if err := fresh.ResubmitRejection(ctx, stepNum); err != nil {
+				return festerrors.Wrap(err, "re-submitting the revised step")
+			}
+			fmt.Printf("%s Step %d: %s re-submitted after rejection\n", ui.Success("✓"), stepNum, step.Name)
+		}
+		fmt.Printf("%s CHECKPOINT: Awaiting approval\n\n", ui.Warning("⚠"))
+		fmt.Println("Operator approve: " + ui.Accent("fest workflow approve"))
+		fmt.Println("To reject with feedback: " + ui.Accent("fest workflow reject --reason \"...\""))
+		return nil
+	})
 }
 
 // advanceBlockedStandalone handles 'fest workflow advance' on a standalone run
