@@ -28,6 +28,7 @@ type FestivalConfig struct {
 	Agent            AgentConfig         `yaml:"agent,omitempty"`
 	AutoLink         AutoLinkConfig      `yaml:"auto_link,omitempty"`
 	Hooks            HooksConfig         `yaml:"hooks,omitempty"`
+	Approvals        ApprovalsConfig     `yaml:"approvals,omitempty"`
 	RitualConfig     *RitualConfig       `yaml:"ritual_config,omitempty"`
 }
 

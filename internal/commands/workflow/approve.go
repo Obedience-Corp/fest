@@ -118,6 +118,11 @@ type approvalJudgeRequest struct {
 	// weigh. Additive to fest.approval.judge/v1: omitted for a phase with no
 	// sequences, and an older judge ignores it.
 	PhaseTasks *wf.PhaseTasks `json:"phase_tasks,omitempty"`
+	// ApprovalMode and ApprovalModeSource carry an explicitly configured
+	// approvals.mode and the file that set it. Under "auto" no user review of
+	// the work is expected. Additive to fest.approval.judge/v1.
+	ApprovalMode       string `json:"approval_mode,omitempty"`
+	ApprovalModeSource string `json:"approval_mode_source,omitempty"`
 }
 
 type approvalJudgeResponse struct {
@@ -164,6 +169,14 @@ Auto approval:
     artifact_review         : deliverables can be auto-judged when evidence is ready
     operator_attestation    : human must approve; --auto is refused and plain
                               manual approval requires an interactive TTY
+
+  approvals.mode changes who decides. Set it in .festival/config.yaml for the
+  workspace or in fest.yaml for one festival; fest.yaml wins.
+    judge (default)         : as described above
+    auto                    : the configured judge also decides
+                              operator_attestation checkpoints
+    human                   : a person decides every blocking checkpoint
+  Steps marked approval: human-required need a person in every mode.
 
   Presentation-like steps require non-empty evidence (e.g. output_specs/PRESENTATION.md)
   before the judge is invoked. Missing evidence blocks deterministically without a model call.
@@ -310,6 +323,10 @@ func runApproveWithOptions(ctx context.Context, decision wf.DecisionMetadata, op
 		return festerrors.Validation("step does not have a blocking checkpoint").
 			WithField("step", currentStepNum).
 			WithHint("Use 'fest workflow advance' for regular steps")
+	}
+
+	if err := nav.ApprovalPolicy().Err; err != nil {
+		return err
 	}
 
 	if isHumanRequired(step) {
@@ -544,8 +561,11 @@ func AutoDelegateBlockingCheckpoints(ctx context.Context, nav *wf.Navigator) err
 			// Human gate: never delegate. Leave the checkpoint for the human approve path.
 			return nil
 		}
+		if step.Checkpoint.IsBlocking() && nav.ApprovalPolicy().Err != nil {
+			return nav.ApprovalPolicy().Err
+		}
 		if wf.ClassifyCheckpoint(step) == wf.CheckpointClassOperatorAttestation {
-			// Operator attestations are intentionally never delegated. Leave the
+			// Not delegated under the approvals.mode in effect. Leave the
 			// checkpoint untouched so fest next renders the human approval path.
 			return nil
 		}
@@ -950,6 +970,10 @@ func judgeApproval(ctx context.Context, nav *wf.Navigator, step wf.WorkflowStep,
 		}
 	}
 	req.PhaseTasks = phaseTasks
+	if policy := nav.ApprovalPolicy(); policy.Explicit() {
+		req.ApprovalMode = string(policy.Mode)
+		req.ApprovalModeSource = policy.Source
+	}
 	opts.Source = resolveJudgeHookSource(ctx, nav, opts.JudgeCommand)
 	opts.Coord = hooks.Coord{
 		FestivalPath: nav.Ctx.FestivalPath,

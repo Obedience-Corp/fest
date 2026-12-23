@@ -2,7 +2,6 @@ package workflow
 
 import (
 	"context"
-	"strings"
 
 	"github.com/Obedience-Corp/fest/internal/hooks"
 )
@@ -65,13 +64,15 @@ func (n *Navigator) needsHumanApproval(ctx context.Context, step WorkflowStep) b
 	if !step.Checkpoint.IsBlocking() {
 		return false
 	}
-	if strings.EqualFold(strings.TrimSpace(step.Approval), "human-required") || ClassifyCheckpoint(step) == CheckpointClassOperatorAttestation {
+	if isHumanRequiredStep(step) {
 		return true
 	}
-	load := n.notificationHooks
-	if load == nil {
-		load = hooks.LookupApprovalJudgeCommand
+	if n.approvalPolicy.Err != nil {
+		return false
 	}
-	command, err := load(ctx, n.festivalPath)
+	if ClassifyCheckpoint(step) == CheckpointClassOperatorAttestation {
+		return true
+	}
+	command, err := n.lookupJudgeCommand(ctx)
 	return err == nil && command == ""
 }

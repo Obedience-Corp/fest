@@ -24,7 +24,7 @@ func checkAutoJudgeAllowed(step wf.WorkflowStep) error {
 	if class != wf.CheckpointClassOperatorAttestation {
 		return nil
 	}
-	return festerrors.Validation("checkpoint class operator_attestation cannot be auto-judged").
+	return festerrors.Validation("checkpoint class operator_attestation cannot be auto-judged under the current approvals.mode").
 		WithField("step", step.Number).
 		WithField("step_name", step.Name).
 		WithField("checkpoint_class", class.String()).

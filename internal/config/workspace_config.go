@@ -21,6 +21,8 @@ type WorkspaceConfig struct {
 	Version string      `yaml:"version"`
 	Agent   AgentConfig `yaml:"agent"`
 	Hooks   HooksConfig `yaml:"hooks,omitempty"`
+
+	Approvals ApprovalsConfig `yaml:"approvals,omitempty"`
 }
 
 // AgentConfig controls AI agent behavior for the workspace
