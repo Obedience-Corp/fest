@@ -81,14 +81,13 @@ This document guides the agent through the ingest phase. Follow these steps in o
 **Goal:** Verify the structured output captures the user's intent.
 
 **Actions:**
-1. Check your own work first: compare `output_specs/` with every file in `input_specs/` and with PHASE_GOAL.md, and fix what is missing
-2. Summarize what you've produced (don't dump full documents)
-3. Highlight any interpretations you made or questions you have
-4. Ask: "Do these specs accurately capture what you want to accomplish?"
+1. Summarize what you've produced (don't dump full documents)
+2. Highlight any interpretations you made or questions you have
+3. Ask: "Do these specs accurately capture what you want to accomplish?"
 
 **Output:** Summary presented to user
 
-**Checkpoint class:** operator_attestation
+**Checkpoint class:** artifact_review
 
 **Checkpoint:** APPROVAL REQUIRED — Wait for user response
 

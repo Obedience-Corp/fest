@@ -6,8 +6,7 @@ fest_parent: [REPLACE: PHASE_ID]
 
 # Review Phase Gate
 
-This gate asks one question about the finished review. A configured approval judge
-answers it; without one, the user does.
+This gate verifies the review phase achieved its goal and produced incorporated feedback.
 
 ## Before you submit any step below
 
@@ -17,7 +16,7 @@ judges without tool access see only what this phase wrote down. Writing the
 essentials here keeps the gate independent of which judge you drew, and leaves
 the festival a durable record after the worktree is gone.
 
-Write the phase's evidence into `output_specs/` before submitting the
+Write the phase's evidence into `output_specs/` before submitting the first
 step. These are picked up automatically; you do not need to list them:
 
 | File | What belongs in it |
@@ -39,18 +38,48 @@ implicit.
 
 ---
 
-## Step 1: PHASE GOAL - Verify the Finished Review
+## Step 1: PHASE GOAL - Verify Goal Achievement
 
-**Question:** Does the review meet PHASE_GOAL.md, with every item covered and the feedback handled?
+**Question:** Did the review achieve its stated objective? Were the right things reviewed against the right criteria?
 
 **Actions:**
-1. Compare each review objective in PHASE_GOAL.md with the result
-2. Confirm every item in scope was reviewed, and list any that were not
-3. Confirm each piece of feedback was applied, or deferred with a reason
+1. Re-read PHASE_GOAL.md and compare stated review objectives against actual review work
+2. Verify the review criteria were appropriate for the deliverables examined
+3. Confirm the review answered the questions the phase was created to answer
 
 **Checkpoint class:** artifact_review
 
-**Checkpoint:** APPROVAL REQUIRED - Confirm the review meets the phase goal
+**Checkpoint:** APPROVAL REQUIRED - Confirm review goal is met
+
+---
+
+## Step 2: COVERAGE - Verify All Items Reviewed
+
+**Question:** Were all items in scope examined?
+
+**Actions:**
+1. Confirm every item in scope was reviewed
+2. Verify no items were skipped or deferred without justification
+3. Check that review criteria were applied consistently
+
+**Checkpoint class:** artifact_review
+
+**Checkpoint:** APPROVAL REQUIRED - Confirm all items reviewed
+
+---
+
+## Step 3: INCORPORATION - Verify Feedback Applied
+
+**Question:** Was feedback applied to relevant deliverables?
+
+**Actions:**
+1. Confirm fixes were applied for accepted findings
+2. Verify deferred items have clear justification and tracking
+3. Check that the reviewed deliverables reflect the feedback
+
+**Checkpoint class:** artifact_review
+
+**Checkpoint:** APPROVAL REQUIRED - Confirm feedback incorporated
 
 ---
 
@@ -58,4 +87,6 @@ implicit.
 
 | Step | Status | Notes |
 |------|--------|-------|
-| 1. PHASE GOAL | [ ] pending | Goal met, all items reviewed, feedback handled |
+| 1. PHASE GOAL | [ ] pending | Review goal achieved |
+| 2. COVERAGE | [ ] pending | All items reviewed |
+| 3. INCORPORATION | [ ] pending | Feedback applied |

@@ -17,8 +17,8 @@ func TestShippedGateTemplatesParseToStepsOnly(t *testing.T) {
 		t.Skipf("templates not reachable: %v", err)
 	}
 	want := map[string]int{
-		"implementation": 1, "research": 1, "planning": 1,
-		"ingest": 1, "review": 1, "non_coding_action": 1,
+		"implementation": 4, "research": 3, "planning": 3,
+		"ingest": 3, "review": 3, "non_coding_action": 3,
 	}
 	for _, e := range entries {
 		if !e.IsDir() {
