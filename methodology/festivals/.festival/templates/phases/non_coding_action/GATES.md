@@ -6,7 +6,8 @@ fest_parent: [REPLACE: PHASE_ID]
 
 # Non-Coding Action Phase Gate
 
-This gate verifies the non-coding action phase achieved its goal and produced documented results.
+This gate asks one question about the finished action. A configured approval judge
+answers it; without one, the user does.
 
 ## Before you submit any step below
 
@@ -16,7 +17,7 @@ judges without tool access see only what this phase wrote down. Writing the
 essentials here keeps the gate independent of which judge you drew, and leaves
 the festival a durable record after the worktree is gone.
 
-Write the phase's evidence into `output_specs/` before submitting the first
+Write the phase's evidence into `output_specs/` before submitting the
 step. These are picked up automatically; you do not need to list them:
 
 | File | What belongs in it |
@@ -38,48 +39,18 @@ implicit.
 
 ---
 
-## Step 1: PHASE GOAL - Verify Goal Achievement
+## Step 1: PHASE GOAL - Verify the Finished Action
 
-**Question:** Was the action completed and does the outcome match the phase goal?
+**Question:** Does the result meet PHASE_GOAL.md, with the outcome recorded and any follow-up named?
 
 **Actions:**
-1. Re-read PHASE_GOAL.md and compare stated action objectives against actual outcome
-2. Verify the action was performed (not just planned)
-3. Confirm the outcome satisfies the phase's success criteria
+1. Compare each objective in PHASE_GOAL.md with the actual result
+2. Confirm the results and any decisions are written down
+3. List follow-up work, and which later phases depend on this one
 
 **Checkpoint class:** artifact_review
 
-**Checkpoint:** APPROVAL REQUIRED - Confirm phase goal is met
-
----
-
-## Step 2: DOCUMENTATION - Verify Results Recorded
-
-**Question:** Are results recorded and artifacts saved?
-
-**Actions:**
-1. Check that outcomes are documented
-2. Verify any artifacts produced are saved in the appropriate location
-3. Confirm unexpected results or issues are noted
-
-**Checkpoint class:** artifact_review
-
-**Checkpoint:** APPROVAL REQUIRED - Confirm results documented
-
----
-
-## Step 3: FOLLOW-UP - Verify Downstream Dependencies Identified
-
-**Question:** Are downstream dependencies identified?
-
-**Actions:**
-1. Note any follow-up work triggered by this action
-2. Verify blockers or risks are flagged for later phases
-3. Confirm nothing was left unresolved that affects downstream work
-
-**Checkpoint class:** artifact_review
-
-**Checkpoint:** APPROVAL REQUIRED - Confirm follow-ups identified
+**Checkpoint:** APPROVAL REQUIRED - Confirm the result meets the phase goal
 
 ---
 
@@ -87,6 +58,4 @@ implicit.
 
 | Step | Status | Notes |
 |------|--------|-------|
-| 1. PHASE GOAL | [ ] pending | Goal achievement verified |
-| 2. DOCUMENTATION | [ ] pending | Results recorded |
-| 3. FOLLOW-UP | [ ] pending | Dependencies identified |
+| 1. PHASE GOAL | [ ] pending | Goal met, results recorded, follow-ups named |
