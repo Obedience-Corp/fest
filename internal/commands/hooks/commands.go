@@ -22,17 +22,18 @@ import (
 func NewHooksCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "hooks",
-		Short: "Inspect resolved lifecycle hooks",
+		Short: "Inspect lifecycle hooks and set up the approval judge",
 		Long: `Inspect the hooks resolved from the machine, festivals, and festival layers.
 
 Available Commands:
+  judge  Set up an approval judge: a second AI that checks finished work
   list   Show the effective resolved hook set with source layers and shadow diffs
   notifications   Inspect machine-local PRESENT and approval notifications`,
 		Annotations: map[string]string{
 			"scope": string(scope.Global),
 		},
 	}
-	cmd.AddCommand(newHooksListCmd(), newNotificationsCmd())
+	cmd.AddCommand(newHooksJudgeCmd(), newHooksListCmd(), newNotificationsCmd())
 	return cmd
 }
 

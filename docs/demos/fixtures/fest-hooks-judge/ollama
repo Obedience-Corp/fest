@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stands in for `ollama list`, so the recording doesn't show a real machine's models.
+[ "$1" = list ] || exit 1
+cat <<'LIST'
+NAME            ID              SIZE      MODIFIED
+gemma3:12b      f4031aab637d    8.1 GB    2 days ago
+qwen3:8b        500a1f067a9f    5.2 GB    3 days ago
+llama3.2:3b     a80c4f17acd5    2.0 GB    5 weeks ago
+LIST

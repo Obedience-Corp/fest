@@ -33,6 +33,9 @@ Schema sketch
         timeout: 0           # 0 = no deadline (approval_judge default)
         enabled: true
 
+`fest hooks judge` sets up approval_judge step by step. The user runs it in a
+terminal; agents cannot choose their own judge.
+
 The reference judge is judge-agent (go install
 github.com/Obedience-Corp/judge-agent/cmd/judge-agent@latest); it wraps a CLI
 you already run (claude, grok, codex, fx). Any command that speaks

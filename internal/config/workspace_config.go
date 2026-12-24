@@ -117,6 +117,9 @@ func workspaceConfigBytes(cfg *WorkspaceConfig) ([]byte, error) {
 	if cfg.Hooks.IsZero() {
 		data = append(data, commentedHooksPlaceholder()...)
 	}
+	if cfg.Approvals.Mode == "" {
+		data = append(data, commentedApprovalsPlaceholder()...)
+	}
 	return data, nil
 }
 
@@ -140,6 +143,18 @@ func commentedHooksPlaceholder() []byte {
 #       # the protocol works; swap claude for grok, codex, or fx.
 #       command: judge-agent --agent claude
 #       timeout: 0
+`)
+}
+
+func commentedApprovalsPlaceholder() []byte {
+	return []byte(`
+# Who clears blocking checkpoints: judge (default), human, or auto.
+#   judge   the judge checks finished work, you approve decisions
+#   human   you approve everything
+#   auto    the judge approves everything
+#
+# approvals:
+#   mode: judge
 `)
 }
 

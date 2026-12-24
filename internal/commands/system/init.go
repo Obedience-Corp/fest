@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/Obedience-Corp/fest/internal/bundled"
+	"github.com/Obedience-Corp/fest/internal/commands/judgesetup"
 	"github.com/Obedience-Corp/fest/internal/commands/shared"
 	"github.com/Obedience-Corp/fest/internal/config"
 	festcontract "github.com/Obedience-Corp/fest/internal/contract"
@@ -266,13 +267,11 @@ func RunInit(ctx context.Context, targetPath string, opts *InitOptions) error {
 	display.Info("  1. cd %s", showPath(absPath))
 	display.Info("  2. Review festivals/.festival/README.md")
 	display.Info("  3. Start planning your festival in festivals/planning/")
-	display.Info("  4. Optional: let a judge pass checkpoints on evidence instead of waiting on you")
-	for _, line := range hooks.JudgeSetupLines() {
-		display.Info("     %s", line)
-	}
+	display.Info("  4. Optional: set up a judge, a second AI that checks finished work: %s", hooks.JudgeSetupCommand)
 	display.Info("\nWorkspace navigation:")
 	display.Info("  cd \"$(fest go --print)\"   # Navigate to festivals from anywhere")
 
+	judgesetup.New().Offer(ctx, "", festivalPath)
 	return nil
 }
 

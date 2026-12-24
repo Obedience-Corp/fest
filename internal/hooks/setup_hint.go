@@ -16,11 +16,15 @@ const JudgeConfigExample = `hooks:
     approval_judge:
       command: ` + JudgeExampleCommand
 
-// JudgeSetupLines is the two-step recipe printed wherever fest teaches that a
-// gate can be delegated: install the judge, then declare the hook.
+// JudgeSetupCommand walks a person through choosing and testing a judge.
+const JudgeSetupCommand = "fest hooks judge"
+
+// JudgeSetupLines is the recipe printed wherever fest teaches that a
+// gate can be delegated: the guided setup, then the same steps by hand.
 func JudgeSetupLines() []string {
 	return []string{
-		"Install a judge:  " + JudgeInstallCommand,
+		"Set one up:       " + JudgeSetupCommand + "  (a person runs this in a terminal)",
+		"Or by hand:       " + JudgeInstallCommand,
 		"Then add to festivals/.festival/config.yaml (swap claude for grok, codex, or fx):",
 		"  hooks:",
 		"    definitions:",

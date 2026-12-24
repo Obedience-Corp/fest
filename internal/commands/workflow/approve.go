@@ -204,7 +204,8 @@ Auto approval:
   hooks.definitions.approval_judge hook in .festival/config.yaml. If neither is
   set, --auto fails closed and leaves the checkpoint unchanged.
 
-  Install the reference judge, then declare it in festivals/.festival/config.yaml
+  To choose and test a judge step by step, run 'fest hooks judge' in a terminal.
+  By hand: install the reference judge, then declare it in festivals/.festival/config.yaml
   (swap claude for grok, codex, or fx):
 
       ` + hooks.JudgeInstallCommand + `
@@ -251,7 +252,11 @@ Pinning:
 			if err != nil {
 				return err
 			}
-			return runApproveWithOptions(cmd.Context(), decision, opts)
+			if err := runApproveWithOptions(cmd.Context(), decision, opts); err != nil {
+				return err
+			}
+			offerJudgeSetup(cmd.Context())
+			return nil
 		},
 	}
 

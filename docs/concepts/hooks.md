@@ -56,6 +56,10 @@ hooks:
       enabled: true        # per-hook switch
 ```
 
+`fest hooks judge` sets up `approval_judge` for you: it asks which judge to use,
+tries it once, and saves it. A person runs it in a terminal; an agent cannot
+choose its own judge.
+
 The reference judge is [judge-agent](https://github.com/Obedience-Corp/judge-agent)
 (`go install github.com/Obedience-Corp/judge-agent/cmd/judge-agent@latest`); it
 wraps a CLI you already run. Any command that speaks `fest.approval.judge/v1`
