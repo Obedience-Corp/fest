@@ -103,13 +103,14 @@ This document guides the agent through the planning phase. Follow these steps in
 **Goal:** Verify plan is ready for implementation.
 
 **Actions:**
-1. Summarize the plan (phases, sequences, key decisions)
-2. Note areas of uncertainty
-3. Ask: "Is this plan ready for implementation?"
+1. Check your own work first: confirm the plan covers every requirement and PHASE_GOAL.md, and fix what is missing
+2. Summarize the plan (phases, sequences, key decisions)
+3. Note areas of uncertainty
+4. Ask: "Is this plan ready for implementation?"
 
 **Output:** Summary presented to user
 
-**Checkpoint class:** artifact_review
+**Checkpoint class:** operator_attestation
 
 **Checkpoint:** APPROVAL REQUIRED — Wait for user response
 
