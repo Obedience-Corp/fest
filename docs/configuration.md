@@ -138,6 +138,17 @@ Machine-layer JSON uses the same fields under a top-level `"hooks"` object.
 `timeout` defaults to 120s for hooks generally, but `approval_judge` defaults to
 no deadline because judges call an LLM and a timeout fails closed.
 
+### Set up an approval judge
+
+```bash
+fest hooks judge
+```
+
+Run it in a terminal. It asks which judge to use, tries it on a small example,
+and adds it to `festivals/.festival/config.yaml`. The judge can be a local model
+through Obey, or an agent you already pay for. fest offers this once, after
+`fest init` or your first approval.
+
 ### Inspect
 
 ```bash

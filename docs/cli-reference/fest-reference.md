@@ -2201,13 +2201,14 @@ fest go unmap <name> [flags]
 
 ## fest hooks
 
-Inspect resolved lifecycle hooks
+Inspect lifecycle hooks and set up the approval judge
 
 ### Synopsis
 
 Inspect the hooks resolved from the machine, festivals, and festival layers.
 
 Available Commands:
+  judge  Set up an approval judge: a second AI that checks finished work
   list   Show the effective resolved hook set with source layers and shadow diffs
   notifications   Inspect machine-local PRESENT and approval notifications
 
@@ -2215,6 +2216,47 @@ Available Commands:
 
 ```
   -h, --help   help for hooks
+```
+
+### Options inherited from parent commands
+
+```
+      --config string   config file (default: ~/.obey/fest/config.json)
+      --debug           enable debug logging
+      --no-color        disable colored output
+      --verbose         enable verbose output
+```
+---
+
+## fest hooks judge
+
+Set up an approval judge
+
+### Synopsis
+
+Set up an approval judge: a second AI that checks finished work, so your agent
+waits for you less often. You still approve decisions, such as the plan.
+
+This asks which judge to use, tries it on a small example, and saves it to
+festivals/.festival/config.yaml for every festival in the camp. The judge can be
+a local model through Obey, or an agent you already pay for.
+
+A person runs this in a terminal. Agents cannot choose their own judge.
+
+```
+fest hooks judge [flags]
+```
+
+### Examples
+
+```
+  fest hooks judge
+```
+
+### Options
+
+```
+  -h, --help   help for judge
 ```
 
 ### Options inherited from parent commands
@@ -7591,7 +7633,8 @@ Auto approval:
   hooks.definitions.approval_judge hook in .festival/config.yaml. If neither is
   set, --auto fails closed and leaves the checkpoint unchanged.
 
-  Install the reference judge, then declare it in festivals/.festival/config.yaml
+  To choose and test a judge step by step, run 'fest hooks judge' in a terminal.
+  By hand: install the reference judge, then declare it in festivals/.festival/config.yaml
   (swap claude for grok, codex, or fx):
 
       go install github.com/Obedience-Corp/judge-agent/cmd/judge-agent@latest

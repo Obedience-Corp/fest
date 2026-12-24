@@ -1,12 +1,13 @@
 ## fest hooks
 
-Inspect resolved lifecycle hooks
+Inspect lifecycle hooks and set up the approval judge
 
 ### Synopsis
 
 Inspect the hooks resolved from the machine, festivals, and festival layers.
 
 Available Commands:
+  judge  Set up an approval judge: a second AI that checks finished work
   list   Show the effective resolved hook set with source layers and shadow diffs
   notifications   Inspect machine-local PRESENT and approval notifications
 
@@ -28,5 +29,6 @@ Available Commands:
 ### SEE ALSO
 
 * [fest](fest.md)	 - Festival Methodology CLI - goal-oriented project management for AI agents
+* [fest hooks judge](fest_hooks_judge.md)	 - Set up an approval judge
 * [fest hooks list](fest_hooks_list.md)	 - Show the effective resolved hook set
 * [fest hooks notifications](fest_hooks_notifications.md)	 - Inspect machine-local workflow notifications

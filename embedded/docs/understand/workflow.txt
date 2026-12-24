@@ -62,7 +62,8 @@ Approval Auto Mode
 ------------------
 
 Blocking checkpoints can be delegated to an automation hook named
-`approval_judge`. Preferred declaration (festivals layer):
+`approval_judge`. The user sets one up with `fest hooks judge` in a terminal.
+The declaration (festivals layer):
 
   go install github.com/Obedience-Corp/judge-agent/cmd/judge-agent@latest
 
