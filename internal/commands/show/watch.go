@@ -16,6 +16,7 @@ import (
 	"github.com/Obedience-Corp/fest/internal/errors"
 	"github.com/Obedience-Corp/fest/internal/ui"
 	"github.com/Obedience-Corp/fest/internal/watch"
+	"github.com/Obedience-Corp/fest/internal/workspace"
 	"golang.org/x/term"
 )
 
@@ -250,6 +251,27 @@ func printWatchFooter(out io.Writer, polling bool) {
 	_, _ = fmt.Fprintln(out, ui.Dim("Press Ctrl+C to exit • "+suffix))
 }
 
+// refreshFestival reloads the festival, following it when a promotion has moved
+// its directory to another status. It returns the festival unchanged when it
+// cannot be read.
+func refreshFestival(ctx context.Context, festival *FestivalInfo) *FestivalInfo {
+	path := festival.Path
+	if !isValidFestival(path) {
+		root, err := workspace.FindFestivals(filepath.Dir(path))
+		if err != nil || root == "" {
+			return festival
+		}
+		if path = findLinkedFestivalPath(root, filepath.Base(path)); path == "" {
+			return festival
+		}
+	}
+	refreshed, err := DetectCurrentFestival(ctx, path, "")
+	if err != nil || refreshed == nil {
+		return festival
+	}
+	return refreshed
+}
+
 // runWatchMode watches for file changes and refreshes the festival display.
 // Falls back to polling if file watching is not available.
 func runWatchMode(ctx context.Context, festival *FestivalInfo, opts *showOptions, cycleHint bool, cycling bool, promoteHint bool, frame *FrameState) error {
@@ -271,7 +293,9 @@ func runWatchMode(ctx context.Context, festival *FestivalInfo, opts *showOptions
 		return err
 	}
 
-	w, err := watch.New(watch.Config{
+	var w *watch.Watcher
+	var err error
+	w, err = watch.New(watch.Config{
 		Paths:    watchPaths,
 		Debounce: 100 * time.Millisecond,
 		MaxWait:  watch.DefaultMaxWait,
@@ -279,9 +303,14 @@ func runWatchMode(ctx context.Context, festival *FestivalInfo, opts *showOptions
 			_, _ = fmt.Fprintf(errOut, "%s file watch error: %v\n", ui.Warning("Warning:"), err)
 		},
 	}, func() {
-		refreshed, err := DetectCurrentFestival(ctx, festival.Path, "")
-		if err == nil && refreshed != nil {
-			festival = refreshed
+		previous := festival.Path
+		festival = refreshFestival(ctx, festival)
+		if festival.Path != previous {
+			for _, path := range []string{festival.Path, filepath.Join(festival.Path, ".fest")} {
+				if err := w.AddPath(path); err != nil {
+					_, _ = fmt.Fprintf(errOut, "%s could not watch %s: %v\n", ui.Warning("Warning:"), path, err)
+				}
+			}
 		}
 		if err := session.render(ctx, festival, opts); err != nil {
 			_, _ = fmt.Fprintf(errOut, "%s could not refresh festival view: %v\n", ui.Warning("Warning:"), err)
@@ -317,10 +346,7 @@ func runPollingMode(ctx context.Context, festival *FestivalInfo, opts *showOptio
 			_, _ = fmt.Fprintln(out)
 			return nil
 		case <-ticker.C:
-			refreshed, err := DetectCurrentFestival(ctx, festival.Path, "")
-			if err == nil && refreshed != nil {
-				festival = refreshed
-			}
+			festival = refreshFestival(ctx, festival)
 
 			if err := session.render(ctx, festival, opts); err != nil {
 				return err
